@@ -10,42 +10,46 @@ import {
   selectedSeasonNumbers,
 } from "../_schemas/request-show.form-schema";
 
-export const requestItem = permissionActionClient
-  .metadata({
-    permissions: {
-      item: ["request"],
+const requestAction = permissionActionClient
+  .metadata({ permissions: { item: ["request"] } })
+  .bindArgsSchemas([ExternalIds]);
+
+async function requestMedia(
+  { tmdbId, tvdbId, imdbId }: ExternalIds,
+  requestedBy: string,
+  media: { type: "movie" } | { type: "show"; requestedSeasons: number[] },
+) {
+  const { data } = await getClient().mutate({
+    mutation: REQUEST_ITEM,
+    variables: {
+      input: {
+        ...(tmdbId && { tmdbId }),
+        ...(tvdbId && { tvdbId }),
+        ...(imdbId && { imdbId }),
+        requestedBy,
+        ...media,
+      },
     },
-  })
+  });
+
+  return { success: data?.requestItem ?? false };
+}
+
+export const requestMovie = requestAction.action(
+  async ({ bindArgsParsedInputs: [ids], ctx }) =>
+    requestMedia(ids, ctx.auth.user.email, { type: "movie" }),
+);
+
+export const requestShow = requestAction
   .inputSchema(RequestShowFormSchema)
-  .bindArgsSchemas([ExternalIds])
   .action(
     async ({
       parsedInput: { requestedSeasons },
-      bindArgsParsedInputs: [{ tmdbId, tvdbId, imdbId }],
+      bindArgsParsedInputs: [ids],
       ctx,
-    }) => {
-      const { data } = await getClient().mutate({
-        mutation: REQUEST_ITEM,
-        variables: {
-          input: {
-            ...(tmdbId && { tmdbId }),
-            ...(tvdbId && { tvdbId }),
-            ...(imdbId && { imdbId }),
-            requestedBy: ctx.auth.user.email,
-            ...(requestedSeasons
-              ? {
-                  requestedSeasons: selectedSeasonNumbers(requestedSeasons),
-                  type: "show",
-                }
-              : {
-                  type: "movie",
-                }),
-          },
-        },
-      });
-
-      return {
-        success: data?.requestItem ?? false,
-      };
-    },
+    }) =>
+      requestMedia(ids, ctx.auth.user.email, {
+        type: "show",
+        requestedSeasons: selectedSeasonNumbers(requestedSeasons),
+      }),
   );

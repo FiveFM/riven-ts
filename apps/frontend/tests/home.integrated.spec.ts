@@ -51,3 +51,25 @@ test("switches the trending movies to this week", async ({ page }) => {
     page.getByRole("heading", { name: trendingMoviesThisWeek.title }),
   ).toBeVisible();
 });
+
+test.describe("Mobile navigation", () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true });
+
+  test("opens the library and closes the navigation sheet", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const trigger = page.getByRole("button", { name: "Open navigation" });
+    const menu = page.getByRole("dialog", { name: "Navigation" });
+
+    await waitForHydration(trigger);
+    await trigger.tap();
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    await menu.getByRole("link", { name: "Library" }).tap();
+    await expect(page).toHaveURL("/library");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+});

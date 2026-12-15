@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { BaseItemAction } from "../_components/base-item-action";
 import { useActionDialog } from "../_hooks/use-action-dialog";
-import { requestItem } from "./_actions/request-item.action";
+import { requestMovie } from "./_actions/request-item.action";
 import { TriggerButton } from "./_components/trigger-button";
 
 import type { BaseItemActionProps } from "../_components/base-item-action";
@@ -29,7 +29,7 @@ export function RequestMovieAction({
   });
 
   const { execute, isExecuting } = useAction(
-    requestItem.bind(null, externalIds),
+    requestMovie.bind(null, externalIds),
     callbacks,
   );
 
@@ -40,7 +40,7 @@ export function RequestMovieAction({
       isExecuting={isExecuting}
       onSubmit={(event) => {
         event.preventDefault();
-        execute({});
+        execute();
       }}
       title={`Requesting "${title}"`}
       description="This will send a request to Riven to add this media."

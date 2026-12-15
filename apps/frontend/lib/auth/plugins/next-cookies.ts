@@ -60,10 +60,22 @@ export const nextCookiesClientPlugin = {
             const headersStore = await headers();
             const cookieStore = await cookies();
             const excludedHeaders = new Set([
+              "connection",
               "content-length",
-              "transfer-encoding",
               "content-type",
               "cookie",
+              "expect",
+              "keep-alive",
+              "proxy-connection",
+              "te",
+              "trailer",
+              "transfer-encoding",
+              "upgrade",
+              ...(headersStore
+                .get("connection")
+                ?.toLowerCase()
+                .split(",")
+                .map((name) => name.trim()) ?? []),
             ]);
 
             // Forward request headers to the Better Auth client request
@@ -81,7 +93,9 @@ export const nextCookiesClientPlugin = {
             if (!ctx.headers.has("origin")) {
               ctx.headers.set(
                 "origin",
-                getAddressedOrigin(headersStore) ?? new URL(ctx.url).origin,
+                headersStore.get("origin") ??
+                  getAddressedOrigin(headersStore) ??
+                  new URL(ctx.url).origin,
               );
             }
 

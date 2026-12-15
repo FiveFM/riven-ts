@@ -91,3 +91,26 @@ Mobile.test(
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
   },
 );
+
+Mobile.test(
+  "Offers login instead of logout when the session is missing",
+  { args: { user: undefined } },
+  async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Open navigation" }),
+    );
+
+    const menu = within(
+      await screen.findByRole("dialog", { name: "Navigation" }),
+    );
+
+    await expect(menu.getByRole("link", { name: "Login" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    await expect(
+      menu.queryByRole("button", { name: "Logout" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(menu.getByRole("button", { name: "Close" }));
+  },
+);

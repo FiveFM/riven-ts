@@ -256,7 +256,9 @@ export const mockRequestedShow = ({
                 id: primaryMediaItemId,
                 availableActions,
               },
-              seasons: null,
+              seasons: seasons.flatMap((season, index) =>
+                season?.isRequested ? [index + 1] : [],
+              ),
             },
           },
         }),

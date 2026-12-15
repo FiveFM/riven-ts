@@ -55,6 +55,14 @@ it("forwards the incoming request headers and cookies to Better Auth", async () 
   nextHeaders.requestHeaders.set("Content-Type", "text/html");
   nextHeaders.requestHeaders.set("content-length", "123");
   nextHeaders.requestHeaders.set("Transfer-Encoding", "chunked");
+  nextHeaders.requestHeaders.set("Keep-Alive", "timeout=5");
+  nextHeaders.requestHeaders.set("Upgrade", "websocket");
+  nextHeaders.requestHeaders.set("Expect", "100-continue");
+  nextHeaders.requestHeaders.set("connection", "Upgrade, X-Local");
+  nextHeaders.requestHeaders.set("x-local", "proxy-only");
+  nextHeaders.requestHeaders.set("Proxy-Connection", "keep-alive");
+  nextHeaders.requestHeaders.set("TE", "trailers");
+  nextHeaders.requestHeaders.set("Trailer", "Expires");
   nextHeaders.requestHeaders.set("cookie", "stale=cookie");
   nextHeaders.requestHeaders.set("origin", "https://riven.example.com");
 
@@ -68,6 +76,18 @@ it("forwards the incoming request headers and cookies to Better Auth", async () 
     origin: "https://riven.example.com",
     cookie: "riven.session_token=abc",
   });
+});
+
+it("never substitutes a trusted origin for an explicit cross-origin request", async () => {
+  nextHeaders.requestHeaders.set("connection", "Origin");
+  nextHeaders.requestHeaders.set("origin", "https://other.example.com");
+  nextHeaders.requestHeaders.set("host", "riven.example.com");
+
+  const headers = new Headers();
+
+  await onRequest("https://riven.example.com/api/auth/get-session", headers);
+
+  expect(headers.get("origin")).toBe("https://other.example.com");
 });
 
 it("uses the origin the browser addressed when the incoming request has none", async () => {

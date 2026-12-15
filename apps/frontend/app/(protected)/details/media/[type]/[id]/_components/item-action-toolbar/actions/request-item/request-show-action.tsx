@@ -9,7 +9,7 @@ import { logger } from "#lib/logger.ts";
 
 import { BaseItemAction } from "../_components/base-item-action";
 import { useActionDialog } from "../_hooks/use-action-dialog";
-import { requestItem } from "./_actions/request-item.action";
+import { requestShow } from "./_actions/request-item.action";
 import { SeasonSelector } from "./_components/season-selector";
 import { TriggerButton } from "./_components/trigger-button";
 import { RequestShowFormSchema } from "./_schemas/request-show.form-schema";
@@ -40,7 +40,7 @@ export function RequestShowAction({
   });
 
   const { action, form, handleSubmitWithAction } = useHookFormAction(
-    requestItem.bind(null, externalIds),
+    requestShow.bind(null, externalIds),
     zodResolver(RequestShowFormSchema),
     {
       formProps: {
@@ -62,10 +62,8 @@ export function RequestShowAction({
     <BaseItemAction
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) {
-          form.reset();
-        }
-
+        // A successful request closes the controlled dialog without calling onOpenChange.
+        form.reset();
         setIsOpen(open);
       }}
       isExecuting={action.isExecuting}

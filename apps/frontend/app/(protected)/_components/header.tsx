@@ -38,6 +38,7 @@ import type { RedirectType } from "next/dist/client/components/redirect-error";
 
 interface HeaderProps {
   sidebarItems: readonly SidebarItem[];
+  signedIn: boolean;
   modifierKey: "⌘" | "⌃";
 }
 
@@ -45,7 +46,7 @@ interface HeaderProps {
  * Top bar with the global search input (focused with ⌘/Ctrl+K) that navigates
  * to the explore page, plus navigation on small screens.
  */
-export function Header({ modifierKey, sidebarItems }: HeaderProps) {
+export function Header({ modifierKey, sidebarItems, signedIn }: HeaderProps) {
   const menuTitle = useRef<HTMLHeadingElement>(null);
   const isDesktop = useMedia("(min-width: 48rem)", false);
   const pathname = usePathname();
@@ -55,8 +56,12 @@ export function Header({ modifierKey, sidebarItems }: HeaderProps) {
   // Local input value state to decouple from URL updates whilst typing
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const urlQuery = searchParams.get("query") ?? "";
+  // The URL may still reflect an older query during a slow navigation.
+  const requestedQuery = useRef(urlQuery);
+
   const form = useForm({
-    defaultValues: { query: searchParams.get("query") ?? "" },
+    defaultValues: { query: urlQuery },
   });
 
   const inputValue = useWatch({
@@ -81,21 +86,9 @@ export function Header({ modifierKey, sidebarItems }: HeaderProps) {
     },
   );
 
-  useEffect(() => {
-    // Sync external URL changes to input, but avoid overwriting whilst typing
-    const urlQuery = searchParams.get("query") ?? "";
-
-    // Only update if the value is different and we aren't focused
-    // Or if we just navigated to a completely different page/query via link
-    if (
-      urlQuery !== form.getValues("query") &&
-      inputRef.current !== document.activeElement
-    ) {
-      form.reset({ query: urlQuery });
-    }
-  }, [searchParams, form]);
-
   function navigateToSearch(query: string) {
+    requestedQuery.current = query;
+
     const isExplorePage = pathname === "/explore";
     const navigationType: RedirectType = isExplorePage ? "replace" : "push";
     const navigationUrl =
@@ -110,7 +103,7 @@ export function Header({ modifierKey, sidebarItems }: HeaderProps) {
 
   const [, cancelNavigateToSearch] = useDebounce(
     () => {
-      if (inputValue !== (searchParams.get("query") ?? "")) {
+      if (inputValue !== requestedQuery.current) {
         void onSubmit();
       }
     },
@@ -118,10 +111,26 @@ export function Header({ modifierKey, sidebarItems }: HeaderProps) {
     [inputValue],
   );
 
+  useEffect(() => {
+    requestedQuery.current = urlQuery;
+
+    // Leaving search should discard pending edits, even if the input still has focus.
+    if (pathname !== "/explore") {
+      cancelNavigateToSearch();
+    } else if (inputRef.current === document.activeElement) {
+      return;
+    }
+
+    if (urlQuery !== form.getValues("query")) {
+      form.reset({ query: urlQuery });
+    }
+  }, [pathname, urlQuery, form, cancelNavigateToSearch]);
+
   useEvent(
     "riven:search",
     ({ detail: { query } }: CustomEvent<{ query: string }>) => {
       if (query) {
+        cancelNavigateToSearch();
         form.setValue("query", query);
 
         inputRef.current?.focus();
@@ -269,7 +278,13 @@ export function Header({ modifierKey, sidebarItems }: HeaderProps) {
               </nav>
               <SheetFooter className="flex-row items-center justify-between">
                 <ThemeSwitcher />
-                <LogOutButton />
+                {signedIn ? (
+                  <LogOutButton />
+                ) : (
+                  <SheetClose asChild>
+                    <Link href="/login">Login</Link>
+                  </SheetClose>
+                )}
               </SheetFooter>
             </SheetContent>
           </Sheet>

@@ -40,6 +40,7 @@ export function PageWrapper({
     >
       <Sidebar items={sidebarItems} currentPath={pathname} user={user} />
       <Header
+        signedIn={Boolean(user)}
         sidebarItems={sidebarItems}
         modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"}
       />

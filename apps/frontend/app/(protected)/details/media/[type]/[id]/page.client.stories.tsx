@@ -1,7 +1,7 @@
 import { getRouter } from "@storybook/nextjs-vite/navigation.mock";
 import { HttpResponse } from "msw/http";
 import { startTransition, useEffect, useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_MEDIA_ITEM_ACTIONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_queries/get-media-item-actions.query.ts";
@@ -99,7 +99,7 @@ const requestItemSeasons = async (
     canvasElement,
     userEvent,
   }: Pick<StoryContext, "canvas" | "canvasElement" | "userEvent">,
-  seasons: Set<number>,
+  seasons: readonly number[],
 ) => {
   await userEvent.click(
     await canvas.findByRole("button", { name: /request/iu }),
@@ -143,11 +143,14 @@ const confirmItemAction = async (
 };
 //#endregion
 
+const recordRequest = fn();
+
 const meta = preview.meta({
   title: "Pages / SingleMediaItem",
   component: MediaDetailsPage,
   render: (args) => <RefreshablePage {...args} />,
   beforeEach({ args, msw }) {
+    recordRequest.mockClear();
     msw.use(
       createHasPermissionHandler({
         item: ["delete", "pause", "request", "reset", "resume", "retry"],
@@ -177,7 +180,9 @@ export const UnrequestedMovie = meta.story({
 
     msw.use(
       itemRequestChanges.handler,
-      api.mutation(REQUEST_ITEM, () => {
+      api.mutation(REQUEST_ITEM, ({ variables }) => {
+        recordRequest(variables.input.type, variables.input.requestedSeasons);
+
         const mediaItem = {
           id: crypto.randomUUID(),
           state: "indexed",
@@ -210,6 +215,7 @@ UnrequestedMovie.test(
     await expect(
       await canvas.findByText(/request successful/iu),
     ).toBeInTheDocument();
+    await expect(recordRequest).toHaveBeenCalledWith("movie", undefined);
 
     await expect(
       await canvas.findByRole("status", { name: /indexed/iu }),
@@ -551,7 +557,9 @@ export const UnrequestedShow = meta.story({
 
     msw.use(
       itemRequestChanges.handler,
-      api.mutation(REQUEST_ITEM, () => {
+      api.mutation(REQUEST_ITEM, ({ variables }) => {
+        recordRequest(variables.input.type, variables.input.requestedSeasons);
+
         const mediaItem = {
           id: crypto.randomUUID(),
           state: "indexed",
@@ -559,7 +567,7 @@ export const UnrequestedShow = meta.story({
         } as const;
 
         const { itemRequestId, handlers } = mockRequestedShow({
-          availableActions: ["delete", "reset", "pause"],
+          availableActions: ["request_more", "delete", "reset", "pause"],
           mediaItem,
           seasons: [
             { state: "indexed", isRequested: true, completedEpisodeCount: 0 },
@@ -614,11 +622,15 @@ UnrequestedShow.test(
 UnrequestedShow.test(
   'Requests the show when the "Request" button is clicked',
   async ({ canvas, context }) => {
-    await requestItemSeasons(context, new Set([1]));
+    // Select both seasons, then untick the second before submitting.
+    await requestItemSeasons(context, [1, 2, 2]);
 
     await expect(
       await canvas.findByText(/request successful/iu),
     ).toBeInTheDocument();
+
+    await expect(recordRequest).toHaveBeenCalledTimes(1);
+    await expect(recordRequest).toHaveBeenCalledWith("show", [1]);
 
     // The show and its requested season are both indexed
     await waitFor(async () => {
@@ -630,6 +642,36 @@ UnrequestedShow.test(
     await expect(
       await canvas.findByRole("button", { name: /delete/iu }),
     ).toBeInTheDocument();
+  },
+);
+
+UnrequestedShow.test(
+  "Request more starts empty and selects only new seasons",
+  async ({ canvas, canvasElement, context, userEvent }) => {
+    await requestItemSeasons(context, [1]);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Request more" }),
+    );
+
+    const dialog = within(canvasElement.ownerDocument.body).getByRole(
+      "alertdialog",
+    );
+    const controls = within(dialog);
+    const submit = controls.getByRole("button", { name: "Request Selected" });
+    const first = controls.getByRole("checkbox", { name: "Season 1" });
+
+    await expect(first).toBeDisabled();
+    await expect(first).toBeChecked();
+    await expect(submit).toBeDisabled();
+    await userEvent.click(controls.getByRole("button", { name: "Select all" }));
+    await expect(first).toBeChecked();
+    await waitFor(async () => {
+      await expect(submit).toBeEnabled();
+    });
+    await userEvent.click(submit);
+    await waitFor(async () => {
+      await expect(recordRequest).toHaveBeenLastCalledWith("show", [2]);
+    });
   },
 );
 
