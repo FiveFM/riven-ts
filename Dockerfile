@@ -248,6 +248,8 @@ FROM debian:trixie-slim AS runner
     COPY --from=builder --chown=${PUID}:${PGID} ${HOME}/${FRONTEND_DIR}/public ./frontend/${FRONTEND_DIR}/public
     COPY --from=builder --chown=${PUID}:${PGID} ${HOME}/${FRONTEND_DIR}/.next/static ./frontend/${FRONTEND_DIR}/.next/static
 
+    COPY docker/plex/plex-login.mjs docker/plex/tracks.mjs /opt/
+
     COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/riven-entrypoint
 
     ENV NODE_ENV=production

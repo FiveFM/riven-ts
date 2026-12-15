@@ -27,6 +27,7 @@ interface RivenPlugin {
   settingsSchema: ZodObject; // Zod schema for the plugin's settings
   validator: (ctx: PluginContext) => Promise<boolean>;
   dataSources?: DataSourceConstructor[]; // HTTP API clients
+  libraryProfiles?: (settings: PluginSettings) => Promise<LibraryProfiles>;
   context?: (ctx: PluginContext) => Promise<Record<string, unknown>>;
 }
 
@@ -311,6 +312,34 @@ Plugins can subscribe to system events through hooks:
 | `riven.media-item.download.requested`    | Item needs downloading/caching | -                   |
 | `riven.media-item.stream-link.requested` | Item needs stream URL          | -                   |
 | `riven.media-item.subtitle.requested`    | Item needs subtitles           | -                   |
+
+## Virtual library folders
+
+One enabled plugin can provide `libraryProfiles`. Riven calls the factory after
+validation. Return unique folder names and a synchronous selector that always
+returns one of those names. Keep the selector deterministic and free of I/O.
+Riven calls it during directory listings, direct file access and download events.
+
+```typescript
+const libraryProfiles: NonNullable<
+  RivenPlugin["libraryProfiles"]
+> = async () => ({
+  names: ["animation", "other"],
+  select: ({ genres }) =>
+    genres?.includes("Animation") ? "animation" : "other",
+});
+```
+
+The selector receives the movie or show's type, genres and original language.
+Episodes inherit the show's folder. Riven adds `movies` and `shows` under each
+folder and keeps both original roots available. Profiles organize libraries and
+provide no access control.
+
+When a provider is active, handlers for `riven.media-item.download.success`
+can use `event.libraryProfile` as a prefix for the media entry's base directory.
+An optional `LibraryAliases` index preserves existing names by media ID. For
+these titles, `event.libraryFolder` replaces the title directory in the refresh
+path. Without a provider, both fields are absent and handlers use the usual path.
 
 ## DataSource Features
 

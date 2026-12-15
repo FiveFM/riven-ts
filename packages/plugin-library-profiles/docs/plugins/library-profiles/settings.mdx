@@ -1,0 +1,50 @@
+---
+title: Settings
+---
+
+Add `library-profiles` to your existing enabled plugins. The default configuration places shows tagged Anime and non-English animation under `anime`. Everything else goes under `non_anime`. Missing language metadata counts as `unknown`, so the default includes animated titles without a language tag.
+
+For a narrower definition, use the following setting.
+
+```dotenv
+RIVEN_PLUGIN_SETTING__REPO_PLUGIN_LIBRARY_PROFILES__profiles='[{"name":"anime","rules":[{"genres":["Anime"]},{"genres":["Animation"],"languages":["ja"]}]},{"name":"other"}]'
+```
+
+- The first matching profile wins. Only the last profile omits `rules`. It catches the remaining titles.
+- A title must match every field in a rule. Any rule in a profile can match.
+- `types` accepts `movie` and `show`. Episodes inherit the show profile.
+- `genres` accepts any listed genre. It ignores case.
+- `languages` includes and `excludeLanguages` excludes original language codes. Regional suffixes in metadata are ignored. `eng` and `jpn` are normalized to `en` and `ja`.
+- Names must be unique and start with a lowercase letter. Use up to 63 lowercase letters, digits, underscores or hyphens. The native roots `movies` and `shows` are reserved.
+
+For Plex, keep the plugin's library base path at the mount root. Add the `movies` and `shows` subfolders of each profile to separate Plex libraries. Avoid scanning the unfiltered roots alongside them. Verify library matches with automatic trash emptying disabled before removing previous paths.
+
+## Keep existing Plex names
+
+Skip this section for a fresh TS library. The plugin works without Python, an old database or a naming file. Leave `useLegacyPaths` disabled.
+
+If Plex already knows the paths from a Python Riven library, you can keep those names after importing the same media into Riven TS. The plugin matches movies by TMDB ID and shows by TVDB ID, season and episode. An imported folder keeps its original profile even when metadata changes. New episodes use their TS filename inside the existing folder. New titles follow your profile rules.
+
+Use an existing `library-names.json` map from TS stems to old stems, or export a JSON array from the old mount before switching. Each entry is relative to the mount, without the file extension. For example, a small inventory might contain these paths.
+
+```json
+[
+  "non_anime/movies/Example (2020) {tmdb-42}/Example (2020)",
+  "anime/shows/Series (2021) {tvdb-20}/Season 01/Series - s01e01"
+]
+```
+
+For the default profiles, run the following in Bash from the old mount root with GNU find and jq installed. Save the output outside the mount. Adjust the profile names and media extensions to match your library.
+
+```bash
+set -o pipefail
+find anime non_anime \( -type f -o -type l \) -print0 |
+  jq -Rs 'split("\u0000") | map(select(test("\\.(mkv|mp4|avi|m4v|ts|mov|webm)$"; "i")) | sub("\\.[^./]+$"; "")) | unique' \
+  > "$HOME/library-names.json"
+```
+
+Review the file before switching. The supported layout requires the ID tags, the same profile names and the season and episode format shown above. Missing IDs, unknown profiles, conflicting names and invalid paths cause registration to fail. The inventory is private and can contain every title in your library.
+
+Mount the file read-only at `/app/library-names.json` in the standard Riven container, or place it in the server's working directory for a source build. Set `RIVEN_PLUGIN_SETTING__REPO_PLUGIN_LIBRARY_PROFILES__useLegacyPaths=true` and restart. Keep the same mount path in Plex. Check mapped items and subtitles before resuming scans. Without the inventory, original TS paths still work, but historical spellings cannot be recovered automatically.
+
+<include>../../\_\_generated\_\_/library-profiles-settings.schema.mdx</include>

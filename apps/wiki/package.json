@@ -32,6 +32,7 @@
     "@repo/frontend": "workspace:^",
     "@repo/plugin-comet": "workspace:^",
     "@repo/plugin-jellyfin": "workspace:^",
+    "@repo/plugin-library-profiles": "workspace:^",
     "@repo/plugin-listrr": "workspace:^",
     "@repo/plugin-mdblist": "workspace:^",
     "@repo/plugin-notifications": "workspace:^",

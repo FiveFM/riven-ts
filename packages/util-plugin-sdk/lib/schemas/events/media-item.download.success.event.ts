@@ -1,5 +1,6 @@
 import z from "zod";
 
+import { LibraryProfileName } from "../library-profiles.schema.ts";
 import { MediaItemInstance } from "../media/media-item-instance.ts";
 import { createEventHandlerSchema } from "../utilities/create-event-handler-schema.ts";
 import { createProgramEventSchema } from "../utilities/create-program-event-schema.ts";
@@ -11,6 +12,11 @@ export const MediaItemDownloadSuccessEvent = createProgramEventSchema(
   "media-item.download.success",
   z.object({
     item: MediaItemInstance,
+    libraryProfile: LibraryProfileName.optional(),
+    libraryFolder: z
+      .string()
+      .regex(/^[^/\\]+ \{(?:tvdb|tmdb)-\d+\}$/u)
+      .optional(),
     downloader: z.string(),
     durationMs: z.number(),
     provider: z.string().nullable(),

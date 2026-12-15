@@ -29,7 +29,7 @@ async function read() {
   const {
     buffer,
     fd,
-    length,
+    length: requestedLength,
     position,
     context: {
       fileHandleMetadata,
@@ -41,7 +41,7 @@ async function read() {
   // Subtitle files are served directly from an in-memory buffer
   if (fileHandleMetadata.type === "subtitle") {
     const end = Math.min(
-      position + length,
+      position + requestedLength,
       fileHandleMetadata.contentBuffer.length,
     );
     const bytesRead = end - position;
@@ -65,13 +65,14 @@ async function read() {
 
   const {
     chunks,
+    bytesRequired: length,
     firstChunk: {
       range: [chunkStart],
     },
   } = calculateChunkRange({
     chunkSize: config.chunkSize,
     fileSize: fileHandleMetadata.fileSize,
-    requestRange: [position, position + length - 1],
+    requestRange: [position, position + requestedLength - 1],
     fileName: fileHandleMetadata.originalFileName,
   });
 

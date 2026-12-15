@@ -1,5 +1,9 @@
 import type { CorePluginName } from "#schemas/core-plugins.schema.ts";
-import type { DataSourceMap, RivenPlugin } from "@repo/util-plugin-sdk";
+import type {
+  DataSourceMap,
+  LibraryProfiles,
+  RivenPlugin,
+} from "@repo/util-plugin-sdk";
 import type { RivenEvent } from "@repo/util-plugin-sdk/events";
 import type { Queue, Worker } from "bullmq";
 
@@ -15,7 +19,7 @@ export type RegisteredPlugin = {
   dataSources: DataSourceMap;
 } & (
   | { status: "registered" }
-  | { status: "valid" }
+  | { status: "valid"; libraryProfiles?: LibraryProfiles | undefined }
   | {
       status: "invalid";
       error: unknown;

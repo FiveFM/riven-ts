@@ -1,3 +1,5 @@
+import { LibraryAliases } from "@repo/util-plugin-sdk";
+
 import Fuse from "@zkochan/fuse-native";
 import { expect, vi } from "vitest";
 
@@ -200,4 +202,65 @@ it("fails with ENOENT when no subtitle matches the path", async ({
 
   expect(error).toBe(Fuse.ENOENT);
   expect(fdToFileHandleMeta.size).toBe(0);
+});
+
+it("validates the profile before opening a file", async ({
+  mediaEntry,
+  services: { streamService, vfsService },
+  onTestFinished,
+}) => {
+  vfsService.setLibraryProfiles({
+    names: ["first", "other"],
+    select: () => "first",
+  });
+  onTestFinished(() => {
+    vfsService.setLibraryProfiles(undefined);
+  });
+
+  await streamService.saveStreamLink(mediaEntry.id, STREAM_LINK, 60);
+
+  const nativePath = vfsPathFor(mediaEntry);
+  const [wrongProfile] = await openPath(`/other${nativePath}`);
+  const [error, fd] = await openPath(`/first${nativePath}`);
+
+  expect(wrongProfile).toBe(Fuse.ENOENT);
+  expect(error).toBe(0);
+  expect.assert(fd !== undefined);
+  expect(fdToFileHandleMeta.get(fd)?.filePath).toBe(nativePath);
+});
+
+it("opens a legacy movie through the native stream handle", async ({
+  mediaEntry,
+  completedMovieContext: { completedMovie },
+  services: { streamService, vfsService },
+  onTestFinished,
+}) => {
+  const folder = `Previous name (2000) {tmdb-${completedMovie.tmdbId}}`;
+  const old = `other/movies/${folder}/Previous name (2000)`;
+  const legacy = `/${old}${mediaEntry.path.slice(mediaEntry.path.lastIndexOf("."))}`;
+
+  vfsService.setLibraryProfiles({
+    names: ["other"],
+    aliases: new LibraryAliases({ [`other/movies/${mediaEntry.path}`]: old }, [
+      "other",
+    ]),
+    select: () => "other",
+  });
+  onTestFinished(() => {
+    vfsService.setLibraryProfiles(undefined);
+  });
+
+  await streamService.saveStreamLink(mediaEntry.id, STREAM_LINK, 60);
+  await expect(
+    vfsService.getDirectoryEntryPaths("/other/movies"),
+  ).resolves.toStrictEqual([folder]);
+  await expect(
+    vfsService.getDirectoryEntryPaths(`/other/movies/${folder}`),
+  ).resolves.toStrictEqual([legacy.split("/").at(-1)]);
+
+  const [error, fd] = await openPath(legacy);
+
+  expect(error).toBe(0);
+  expect.assert(fd !== undefined);
+  expect(fdToFileHandleMeta.get(fd)?.filePath).toBe(vfsPathFor(mediaEntry));
 });

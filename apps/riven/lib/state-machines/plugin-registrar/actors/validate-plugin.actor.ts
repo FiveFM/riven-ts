@@ -21,12 +21,13 @@ export const validatePlugin = fromCallback<
   PluginRegistrarMachineEvent,
   ValidatePluginInput
 >(({ input: { plugin, pluginSettings, dataSources }, sendBack }) => {
-  function sendValidPluginEvent() {
+  async function sendValidPluginEvent() {
     sendBack({
       type: "riven.plugin-valid",
       plugin: {
         ...plugin,
         status: "pending-runner-invocation",
+        libraryProfiles: await plugin.config.libraryProfiles?.(pluginSettings),
       },
     });
   }
@@ -65,7 +66,7 @@ export const validatePlugin = fromCallback<
           throw new Error("Plugin validation returned false");
         }
 
-        sendValidPluginEvent();
+        await sendValidPluginEvent();
 
         return;
       } catch (error) {

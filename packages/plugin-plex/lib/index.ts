@@ -52,8 +52,18 @@ export const plugin: RivenPlugin = {
       const sectionPathsSet = new Set<string>();
 
       for (const entry of mediaEntries) {
+        const directories = path.dirname(entry.path).split(path.sep);
+
+        if (event.libraryFolder) {
+          directories[0] = event.libraryFolder;
+        }
+
         sectionPathsSet.add(
-          path.join(entry.baseDirectory, path.dirname(entry.path)),
+          path.join(
+            event.libraryProfile ?? "",
+            entry.baseDirectory,
+            ...directories,
+          ),
         );
       }
 

@@ -44,6 +44,11 @@ function isWithinOneEdit(value: string, target: string): boolean {
 
 function normalizeLanguage(language: string) {
   const normalized = language.toLowerCase();
+
+  if (normalized.trim() === "dutch") {
+    return "nl";
+  }
+
   const words = normalized.trim().split(/[\s_-]+/u);
 
   // Other languages (including generic Portuguese) are left unchanged.

@@ -11,6 +11,7 @@ import { getRuntimeSettings } from "#utilities/runtime-settings.ts";
 import { coreEnvironment } from "#utilities/settings.ts";
 
 import { rankStreamsProcessorSchema } from "./rank-streams.schema.ts";
+import { preferAudio } from "./utilities/prefer-audio.ts";
 import { sortByRankAndResolution } from "./utilities/sort-by-rank-and-resolution.ts";
 
 import type { RankedResult } from "@repo/util-rank-torrent-name";
@@ -46,8 +47,9 @@ export const rankStreamsProcessor = rankStreamsProcessorSchema.implementAsync(
 
     const item = await mediaItemService.getMediaItemById(job.data.id);
 
-    const { title: itemTitle, aliases } =
+    const titleSource =
       item instanceof ShowLikeMediaItem ? await item.getShow() : item;
+    const { title: itemTitle, aliases } = titleSource;
 
     const rankedResults: RankedResult[] = [];
 
@@ -100,6 +102,8 @@ export const rankStreamsProcessor = rankStreamsProcessorSchema.implementAsync(
       sortByRankAndResolution,
     );
 
-    return sortedTorrentsByResolution;
+    return process.env["RIVEN_PREFER_AUDIO"] === "true"
+      ? preferAudio(titleSource, sortedTorrentsByResolution)
+      : sortedTorrentsByResolution;
   },
 );

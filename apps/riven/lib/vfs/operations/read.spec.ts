@@ -621,3 +621,242 @@ it("restarts the stream from the requested chunk when a body read does not conti
   );
   expect(requestedRanges).toHaveLength(1);
 });
+
+it("keeps the body before an already cached footer when a read spans both", async ({
+  setupRangeInterceptor,
+  mockAgent,
+}) => {
+  const { readSync } = await import("./read.ts");
+  const fileSize = 20_696_908;
+  const calculations = calculateFileChunks(fileName, fileSize);
+  const { footerChunk } = calculations;
+  const file = fdToFileHandleMeta.get(0);
+
+  expect.assert(file?.type === "media");
+  fdToFileHandleMeta.set(0, { ...file, fileSize });
+  fileNameToFileChunkCalculationsMap.set(fileName, calculations);
+
+  const position =
+    config.headerSize + calculations.totalChunks * config.chunkSize;
+  const response = setupRangeInterceptor(mockAgent, [position, undefined]);
+  const footer = Buffer.alloc(footerChunk.size, 17);
+
+  chunkCache.set(footerChunk.cacheKey, footer);
+  fdToPreviousReadPositionMap.set(0, position - config.blockSize);
+
+  const buffer = Buffer.alloc(config.blockSize);
+  const bytes = await new Promise<number | undefined>((resolve) => {
+    readSync(fileName, 0, buffer, buffer.length, position, resolve);
+  });
+  const split = footerChunk.range[0] - position;
+
+  expect(bytes).toBe(buffer.length);
+  expect(buffer.subarray(0, split).equals(response.subarray(0, split))).toBe(
+    true,
+  );
+  expect(
+    buffer.subarray(split).equals(footer.subarray(0, buffer.length - split)),
+  ).toBe(true);
+});
+
+it("retains the footer when competing reads evict it during a body fetch", async ({
+  mockAgent,
+}) => {
+  const { readSync } = await import("./read.ts");
+  const fileSize = 92_730_105_346;
+  const calculations = calculateFileChunks(fileName, fileSize);
+  const { footerChunk } = calculations;
+  const file = fdToFileHandleMeta.get(0);
+
+  expect.assert(file?.type === "media");
+  fdToFileHandleMeta.set(0, { ...file, fileSize });
+  fileNameToFileChunkCalculationsMap.set(fileName, calculations);
+
+  const position =
+    config.headerSize + calculations.totalChunks * config.chunkSize;
+  const split = footerChunk.range[0] - position;
+  const footer = Buffer.alloc(footerChunk.size, 17);
+
+  chunkCache.set(footerChunk.cacheKey, footer);
+  fdToPreviousReadPositionMap.set(0, 0);
+
+  mockAgent
+    .get("http://example.com")
+    .intercept({ path: `/files/${fileName}` })
+    .reply(() => {
+      const other = Buffer.alloc(config.chunkSize);
+
+      for (let i = 0; i < chunkCache.maxSize / other.length; i++) {
+        chunkCache.set(`other-${i.toString()}`, other);
+      }
+
+      return { statusCode: 206, data: Buffer.alloc(split, 42) };
+    });
+
+  const buffer = Buffer.alloc(config.blockSize);
+  const bytes = await new Promise<number | undefined>((resolve) => {
+    readSync(fileName, 0, buffer, buffer.length, position, resolve);
+  });
+
+  expect(chunkCache.has(footerChunk.cacheKey)).toBe(false);
+  expect(bytes).toBe(buffer.length);
+  expect(
+    buffer.equals(
+      Buffer.concat([
+        Buffer.alloc(split, 42),
+        footer.subarray(0, buffer.length - split),
+      ]),
+    ),
+  ).toBe(true);
+});
+
+it("keeps a fetched chunk when it is evicted before the next chunk arrives", async ({
+  mockAgent,
+}) => {
+  const { readSync } = await import("./read.ts");
+  const start = config.headerSize;
+  const key = createChunkCacheKey(
+    fileName,
+    start,
+    start + config.chunkSize - 1,
+  );
+  const data = Buffer.concat([
+    Buffer.alloc(config.chunkSize, 2),
+    Buffer.alloc(config.chunkSize, 3),
+  ]);
+
+  mockAgent
+    .get("http://example.com")
+    .intercept({ path: `/files/${fileName}` })
+    .reply(206, data);
+
+  const set = chunkCache.set.bind(chunkCache);
+  const spy = vi
+    .spyOn(chunkCache, "set")
+    .mockImplementation((cacheKey, value) => {
+      set(cacheKey, value);
+      chunkCache.delete(key);
+
+      return chunkCache;
+    });
+  const buffer = Buffer.alloc(config.blockSize);
+  const offset = config.chunkSize - config.blockSize / 2;
+
+  try {
+    const bytes = await new Promise<number | undefined>((resolve) => {
+      readSync(fileName, 0, buffer, buffer.length, start + offset, resolve);
+    });
+
+    expect(bytes).toBe(buffer.length);
+    expect(buffer.equals(data.subarray(offset, offset + buffer.length))).toBe(
+      true,
+    );
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("reads the correct offset after a cached chunk between two misses", async ({
+  mockAgent,
+}) => {
+  const { readSync } = await import("./read.ts");
+  const bodySize = 4096;
+  const fileSize = config.headerSize + bodySize + config.minFooterSize;
+  const file = fdToFileHandleMeta.get(0);
+
+  expect.assert(file?.type === "media");
+  fdToFileHandleMeta.set(0, { ...file, fileSize });
+
+  const calculations = calculateFileChunks(fileName, fileSize);
+
+  fileNameToFileChunkCalculationsMap.set(fileName, calculations);
+
+  const [footerStart] = calculations.footerChunk.range;
+  const body = Buffer.alloc(bodySize, 2);
+  const footer = Buffer.alloc(config.minFooterSize, 3);
+  const source = Buffer.concat([
+    Buffer.alloc(config.headerSize, 1),
+    body,
+    footer,
+  ]);
+
+  chunkCache.set(
+    createChunkCacheKey(fileName, config.headerSize, footerStart - 1),
+    body,
+  );
+  mockAgent
+    .get("http://example.com")
+    .intercept({ path: `/files/${fileName}` })
+    .reply(206, source);
+  mockAgent
+    .get("http://example.com")
+    .intercept({
+      path: `/files/${fileName}`,
+      headers: {
+        range: `bytes=${footerStart.toString()}-${(fileSize - 1).toString()}`,
+      },
+    })
+    .reply(206, footer);
+
+  const buffer = Buffer.alloc(bodySize * 3);
+  const position = config.headerSize - bodySize;
+  const bytes = await new Promise<number | undefined>((resolve) => {
+    readSync(fileName, 0, buffer, buffer.length, position, resolve);
+  });
+
+  expect(bytes).toBe(buffer.length);
+  expect(
+    buffer.equals(source.subarray(position, position + buffer.length)),
+  ).toBe(true);
+});
+
+it("reports only remaining media bytes on a read that crosses EOF", async () => {
+  const { readSync } = await import("./read.ts");
+  const calculations = fileNameToFileChunkCalculationsMap.get(fileName);
+
+  expect.assert(calculations);
+
+  const { footerChunk } = calculations;
+
+  chunkCache.set(footerChunk.cacheKey, Buffer.alloc(footerChunk.size, 23));
+
+  const buffer = Buffer.alloc(8, 99);
+  const bytes = await new Promise<number | undefined>((resolve) => {
+    readSync(
+      fileName,
+      0,
+      buffer,
+      buffer.length,
+      footerChunk.range[1] - 2,
+      resolve,
+    );
+  });
+
+  expect(bytes).toBe(3);
+  expect([...buffer]).toStrictEqual([23, 23, 23, 99, 99, 99, 99, 99]);
+});
+
+it("rejects a truncated body chunk before it can enter the cache", async ({
+  mockAgent,
+}) => {
+  const { readSync } = await import("./read.ts");
+  const start = config.headerSize;
+  const buffer = Buffer.alloc(config.blockSize);
+  const key = createChunkCacheKey(
+    fileName,
+    start,
+    start + config.chunkSize - 1,
+  );
+
+  mockAgent
+    .get("http://example.com")
+    .intercept({ path: `/files/${fileName}` })
+    .reply(206, Buffer.alloc(config.chunkSize - 1));
+
+  const bytes = await new Promise<number | undefined>((resolve) => {
+    readSync(fileName, 0, buffer, buffer.length, start, resolve);
+  });
+
+  expect(bytes).toBe(Fuse.EIO);
+  expect(chunkCache.has(key)).toBe(false);
+});

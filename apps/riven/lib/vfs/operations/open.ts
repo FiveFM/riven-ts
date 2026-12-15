@@ -106,7 +106,7 @@ async function serveMediaFile(pathInfo: PathInfo) {
 }
 
 async function open(path: string, _flags: number) {
-  const pathInfo = services.vfsService.parsePath(path);
+  const pathInfo = await services.vfsService.parsePath(path);
 
   if (pathInfo.pathType === "subtitle-file") {
     return serveSubtitleFile(pathInfo);

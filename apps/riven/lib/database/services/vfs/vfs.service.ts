@@ -7,13 +7,24 @@ import { getVfsDirectoryEntryPaths } from "./utilities/get-vfs-directory-entry-p
 import { getVfsEntryStat } from "./utilities/get-vfs-entry-stat.ts";
 import { getVfsMediaEntry } from "./utilities/get-vfs-media-entry.ts";
 import { getVfsSubtitleEntry } from "./utilities/get-vfs-subtitle-entry.ts";
+import { LibraryViews } from "./utilities/library-views.ts";
 
 import type { FindOneOptions } from "@mikro-orm/core";
+import type { LibraryProfiles } from "@repo/util-plugin-sdk";
 import type { MediaEntry } from "@repo/util-plugin-sdk/dto/entities";
 
 export class VfsService extends BaseService {
-  public parsePath(path: string) {
-    return PathInfo.parse(path);
+  private views?: LibraryViews | undefined;
+
+  public setLibraryProfiles(profiles: LibraryProfiles | undefined) {
+    this.views = profiles && new LibraryViews(profiles);
+  }
+
+  @EnsureRequestContext()
+  public async parsePath(path: string) {
+    const source = this.views ? await this.views.resolve(this.em, path) : path;
+
+    return PathInfo.parse(source);
   }
 
   @EnsureRequestContext()
@@ -35,7 +46,7 @@ export class VfsService extends BaseService {
 
   @EnsureRequestContext()
   public async getVfsEntry(path: string) {
-    const pathInfo = this.parsePath(path);
+    const pathInfo = await this.parsePath(path);
 
     if (pathInfo.pathType === "subtitle-file") {
       return this.getSubtitleEntry(pathInfo);
@@ -46,11 +57,42 @@ export class VfsService extends BaseService {
 
   @EnsureRequestContext()
   public async getEntryStat(path: string) {
-    return getVfsEntryStat(this.em, path);
+    const { views } = this;
+
+    if (!views) {
+      return getVfsEntryStat(this.em, path);
+    }
+
+    const source = await views.resolve(this.em, path);
+    const stat = await getVfsEntryStat(this.em, source);
+
+    if (path === "/") {
+      return { ...stat, nlink: stat.nlink + views.names.length };
+    }
+
+    return stat;
   }
 
   @EnsureRequestContext()
   public async getDirectoryEntryPaths(path: string) {
-    return getVfsDirectoryEntryPaths(this.em, path);
+    const { views } = this;
+
+    if (!views) {
+      return getVfsDirectoryEntryPaths(this.em, path);
+    }
+
+    if (path === "/") {
+      return [
+        ...(await getVfsDirectoryEntryPaths(this.em, path)),
+        ...views.names,
+      ];
+    }
+
+    const entries = await getVfsDirectoryEntryPaths(
+      this.em,
+      await views.resolve(this.em, path),
+    );
+
+    return views.list(this.em, path, entries);
   }
 }

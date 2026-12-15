@@ -16,7 +16,10 @@ function calculateFooterSize(fileSize: number) {
   const alignedFooterSize =
     Math.floor(rawFooterSize / config.blockSize) * config.blockSize;
 
-  return Math.abs(alignedFooterSize);
+  return Math.min(
+    Math.max(0, fileSize - config.headerSize),
+    Math.max(config.minFooterSize, alignedFooterSize),
+  );
 }
 
 export const calculateFileChunks = (fileName: string, fileSize: number) => {

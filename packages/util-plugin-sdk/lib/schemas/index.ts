@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DataSourceMap } from "../utilities/datasource-map.ts";
 import { PluginSettings } from "../utilities/plugin-settings.ts";
 import { RivenEventHandler } from "./events/index.ts";
+import { LibraryProfiles } from "./library-profiles.schema.ts";
 import { RivenQueryHandlers } from "./query-handlers/index.ts";
 
 import type {
@@ -70,6 +71,12 @@ export const RivenPlugin = z.object({
   dataSources: z.tuple([dataSourceSchema]).rest(dataSourceSchema).optional(),
   resolvers: z.array(z.instanceof(Function)).default([]),
   hooks: z.object(RivenEventHandler).partial(),
+  libraryProfiles: z
+    .function({
+      input: [z.instanceof(PluginSettings)],
+      output: z.promise(LibraryProfiles),
+    })
+    .optional(),
   queryHandlers: z.object(RivenQueryHandlers).partial().optional(),
   context: z
     .function({
@@ -103,3 +110,7 @@ export const RivenPluginPackage = z.object({
 export type RivenPluginPackage = z.infer<typeof RivenPluginPackage>;
 
 export { getEventTypeFromSchema } from "./utilities/get-event-type-from-schema.ts";
+
+export * from "./library-profiles.schema.ts";
+
+export { LibraryAliases } from "../utilities/library-aliases.ts";

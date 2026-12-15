@@ -6,7 +6,7 @@ const PATH_PATTERN =
 
 const TMDB_ID_PATTERN = /\{tmdb-(?<tmdbId>\d+)\}/u;
 const TVDB_ID_PATTERN = /\{tvdb-(?<tvdbId>\d+)\}/u;
-const EPISODE_PATTERN = /s\d{2}e(?<episode>\d{2})/u;
+const EPISODE_PATTERN = /s\d{2}e(?<episode>\d{2,})/u;
 
 const pathGroupsSchema = z.object({
   type: z.enum(["movies", "shows"]),

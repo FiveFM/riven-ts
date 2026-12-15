@@ -3,6 +3,7 @@ import assert from "node:assert";
 import { assign, setup } from "xstate";
 
 import { pluginRegistrarMachine } from "#state-machines/plugin-registrar/index.ts";
+import { getLibraryProfiles } from "#state-machines/plugin-registrar/utilities/get-library-profiles.ts";
 import { withLogAction } from "#state-machines/utilities/with-log-action.ts";
 import { coreEnvironment, settings } from "#utilities/settings.ts";
 
@@ -97,15 +98,20 @@ export const bootstrapMachine = setup({
       validatingPlugins: () => new Map(),
       invalidPlugins: (_, { invalidPlugins }: PluginRegistrarMachineOutput) =>
         invalidPlugins,
-      validPlugins: (_, { validPlugins }) => {
+      validPlugins: ({ context }, { validPlugins }) => {
+        context.services?.vfsService.setLibraryProfiles(
+          getLibraryProfiles(validPlugins),
+        );
+
         const pluginMap = new Map<symbol, ValidPlugin>();
 
         for (const [
           pluginSymbol,
-          { config, dataSources },
+          { config, dataSources, libraryProfiles },
         ] of validPlugins.entries()) {
           pluginMap.set(pluginSymbol, {
             status: "valid",
+            libraryProfiles,
             config,
             dataSources,
           });

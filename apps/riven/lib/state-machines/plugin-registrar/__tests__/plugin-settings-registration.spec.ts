@@ -1,4 +1,5 @@
 import { plugin as cometPlugin } from "@repo/plugin-comet";
+import { plugin as libraryPlugin } from "@repo/plugin-library-profiles";
 import { plugin as plexPlugin } from "@repo/plugin-plex";
 import { PluginSettings } from "@repo/util-plugin-sdk/utilities/plugin-settings";
 
@@ -143,4 +144,48 @@ it("outputs the installed plugins and their environment", async ({
 
   expect(output.installedPlugins).toBe(parsedPlugins.installedPlugins);
   expect(output.pluginEnvironment).toBe(parsedPlugins.pluginEnvironment);
+});
+
+it("resolves the enabled library provider from the JSON environment setting", async ({
+  createParsedPlugins,
+  services,
+}) => {
+  const parsed = createParsedPlugins(new Map());
+  const name = "@repo/plugin-library-profiles";
+  const prefix = "REPO_PLUGIN_LIBRARY_PROFILES";
+
+  parsed.validPlugins = [libraryPlugin];
+  parsed.installedPlugins = [
+    {
+      name: "library-profiles",
+      sectionId: "repo-plugin-library-profiles",
+      packageName: name,
+      plugin: libraryPlugin,
+      enabled: true,
+      alwaysEnabled: false,
+    },
+  ];
+
+  parsed.pluginConfigPrefixMap.set(libraryPlugin.name, prefix);
+
+  parsed.pluginSettings = new PluginSettings({}, [prefix], logger, false);
+  parsed.pluginEnvironment = new Map([
+    [
+      name,
+      {
+        profiles: JSON.stringify([
+          { name: "films", rules: [{ types: ["movie"] }] },
+          { name: "series" },
+        ]),
+      },
+    ],
+  ]);
+
+  const actor = startRegistrar(parsed, services.settingsService);
+  const output = await toPromise(actor.start());
+  const profiles = output.validPlugins.get(libraryPlugin.name)?.libraryProfiles;
+
+  expect.assert(profiles);
+  expect(profiles.names).toStrictEqual(["films", "series"]);
+  expect(profiles.select({ type: "movie" })).toBe("films");
 });

@@ -1,4 +1,4 @@
-import { DataSourceMap } from "@repo/util-plugin-sdk";
+import { DataSourceMap, LibraryAliases } from "@repo/util-plugin-sdk";
 
 import { expect, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 import { registerPluginHookWorkers } from "./register-plugin-hook-workers.ts";
 
 import type { ValidPluginMap } from "#types/plugins.ts";
-import type { RivenPlugin } from "@repo/util-plugin-sdk";
+import type { LibraryProfiles, RivenPlugin } from "@repo/util-plugin-sdk";
 import type { PluginSettings } from "@repo/util-plugin-sdk/utilities/plugin-settings";
 
 type ProviderListHook = NonNullable<
@@ -42,7 +42,7 @@ const it = baseIt
       }
     });
 
-    return (hooks: RivenPlugin["hooks"]) => {
+    return (hooks: RivenPlugin["hooks"], libraryProfiles?: LibraryProfiles) => {
       const dataSources = new DataSourceMap();
       const plugins: ValidPluginMap = new Map([
         [
@@ -51,6 +51,7 @@ const it = baseIt
             config: { name: pluginName, hooks } as RivenPlugin,
             dataSources,
             status: "valid",
+            libraryProfiles,
           },
         ],
       ]);
@@ -125,3 +126,71 @@ it("runs the plugin's hook with its data sources and settings for each job", asy
     }),
   );
 });
+
+it.for([false, true])(
+  "passes the parent show profile to a download hook (legacy %s)",
+  async (
+    legacy,
+    { register, em, completedShowContext: { episodes, completedShow } },
+  ) => {
+    const [episode] = episodes;
+
+    expect.assert(episode);
+
+    completedShow.language = "ja";
+    completedShow.genres = ["Animation"];
+    await em.persist(completedShow).flush();
+
+    const hook = vi
+      .fn<
+        NonNullable<RivenPlugin["hooks"]["riven.media-item.download.success"]>
+      >()
+      .mockResolvedValue(undefined);
+    const folder = `Legacy (2020) {tvdb-${completedShow.tvdbId}}`;
+    const aliases = legacy
+      ? new LibraryAliases(
+          [`series/shows/${folder}/Season 01/Legacy - s01e01`],
+          ["series"],
+        )
+      : undefined;
+    const select = vi.fn<LibraryProfiles["select"]>().mockReturnValue("series");
+    const { pluginQueues } = register(
+      { "riven.media-item.download.success": hook },
+      { names: ["series"], select, aliases },
+    );
+    const queue = pluginQueues
+      .get(pluginName)
+      ?.get("riven.media-item.download.success");
+
+    expect.assert(queue);
+
+    const job = await queue.add("Download success", {
+      item: episode.id,
+      downloader: "test",
+      durationMs: 1,
+      provider: null,
+    });
+
+    await runSingleJob(job);
+
+    expect(select).toHaveBeenCalledTimes(legacy ? 0 : 1);
+    expect(hook.mock.calls[0]?.[0].event.libraryFolder).toBe(
+      legacy ? folder : undefined,
+    );
+    expect(select.mock.calls[0]?.[0]).toStrictEqual(
+      legacy
+        ? undefined
+        : {
+            type: "show",
+            genres: completedShow.genres,
+            language: completedShow.language,
+          },
+    );
+
+    expect(hook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({ libraryProfile: "series" }),
+      }),
+    );
+  },
+);

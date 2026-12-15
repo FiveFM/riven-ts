@@ -151,3 +151,15 @@ it("ignores the season and episode of subtitles for a movie", ({
 
   expect([...selected]).toStrictEqual([["english", results[0]]]);
 });
+
+it("normalizes Dutch and NL to one Plex subtitle code", ({
+  metadata,
+  episodeSubtitle,
+}) => {
+  const first = { ...episodeSubtitle("First", null, null), lang: "Dutch" };
+  const second = { ...episodeSubtitle("Second", null, null), lang: "NL" };
+  const selected = selectBestSubtitlePerLanguage([first, second], metadata);
+
+  expect([...selected.keys()]).toStrictEqual(["nl"]);
+  expect(selected.get("nl")).toBe(first);
+});

@@ -7,6 +7,7 @@ import { Buffer } from "node:buffer";
 import { logger } from "#utilities/logger/logger.ts";
 import { FuseError } from "#vfs/errors/fuse-error.ts";
 import { chunkCache } from "#vfs/utilities/chunk-cache.ts";
+import { fetchDiscreteByteRange } from "#vfs/utilities/chunks/fetch-discrete-byte-range.ts";
 import { waitForChunk } from "#vfs/utilities/chunks/wait-for-chunk.ts";
 import { createStreamRequest } from "#vfs/utilities/requests/create-stream-request.ts";
 import { seek } from "#vfs/utilities/seek.ts";
@@ -23,10 +24,9 @@ import type { ChunkMetadata } from "#vfs/schemas/chunk.schema.ts";
  * @returns The requests chunk data
  */
 export async function performBodyRead(chunks: readonly ChunkMetadata[]) {
-  const {
-    fd,
-    context: { fileHandleMetadata, currentStreamPosition, responsePromise },
-  } = getVfsOperationContext("read");
+  const { fd, context } = getVfsOperationContext("read");
+  const { fileHandleMetadata, currentStreamPosition, responsePromise } =
+    context;
 
   assert.ok(
     fileHandleMetadata.type !== "subtitle",
@@ -36,23 +36,35 @@ export async function performBodyRead(chunks: readonly ChunkMetadata[]) {
     ),
   );
 
-  const cachedChunksMetadata = chunks.filter((chunk) => chunk.isCached);
-  const missingChunksMetadata = chunks.filter((chunk) => !chunk.isCached);
+  // Hold references across awaits. Other streams can evict any entry while we read.
+  const parts = chunks.map((metadata) => ({
+    metadata,
+    buffer: chunkCache.get(metadata.cacheKey),
+  }));
+  const missing = parts.filter((part) => !part.buffer);
 
-  if (!missingChunksMetadata[0]) {
+  if (!missing[0]) {
     throw new FuseError(Fuse.EIO, "No missing chunks calculated");
   }
 
   logger.silly(
     [
-      `Cached chunks: ${cachedChunksMetadata.map((chunk) => chunk.rangeLabel).join(", ") || "none"}`,
-      `Missing chunks: ${missingChunksMetadata.map((chunk) => chunk.rangeLabel).join(", ")}`,
+      `Cached chunks: ${
+        parts
+          .filter((part) => part.buffer)
+          .map(({ metadata }) => metadata.rangeLabel)
+          .join(", ") || "none"
+      }`,
+      `Missing chunks: ${missing.map(({ metadata }) => metadata.rangeLabel).join(", ")}`,
     ].join(" | "),
   );
 
-  const [chunkAlignedStart] = missingChunksMetadata[0].range;
+  const [chunkAlignedStart] = missing[0].metadata.range;
 
-  if (currentStreamPosition && currentStreamPosition !== chunkAlignedStart) {
+  if (
+    currentStreamPosition !== undefined &&
+    currentStreamPosition !== chunkAlignedStart
+  ) {
     seek(currentStreamPosition, chunkAlignedStart);
   }
 
@@ -64,16 +76,31 @@ export async function performBodyRead(chunks: readonly ChunkMetadata[]) {
     ]));
 
   const { timeTaken, result } = await benchmark(async () => {
-    const fetchedChunks: Buffer[] = [];
     const fetchedChunksMetadata: ChunkMetadata[] = [];
 
     let bytesFetched = 0;
 
-    for (const targetChunk of missingChunksMetadata) {
-      const { chunk, fetchedFromCache } = await waitForChunk(
-        streamReader.body,
-        targetChunk,
-      );
+    for (const part of missing) {
+      const targetChunk = part.metadata;
+      // A cached middle chunk leaves the stream behind the next missing range.
+      const { chunk, fetchedFromCache } =
+        part !== missing[0] &&
+        context.currentStreamPosition !== targetChunk.range[0]
+          ? {
+              chunk: await fetchDiscreteByteRange(
+                fileHandleMetadata,
+                targetChunk.range,
+                false,
+              ),
+              fetchedFromCache: false,
+            }
+          : await waitForChunk(streamReader.body, targetChunk);
+
+      if (chunk.byteLength !== targetChunk.size) {
+        throw new FuseError(Fuse.EIO, "Incomplete body chunk");
+      }
+
+      part.buffer = chunk;
 
       if (!fetchedFromCache) {
         logger.silly(`Fetched chunk ${targetChunk.rangeLabel}`);
@@ -83,19 +110,16 @@ export async function performBodyRead(chunks: readonly ChunkMetadata[]) {
         fetchedChunksMetadata.push(targetChunk);
       }
 
-      fetchedChunks.push(chunk);
-
       chunkCache.set(targetChunk.cacheKey, chunk);
     }
 
     return {
       bytesFetched,
-      fetchedChunks,
       fetchedChunksMetadata,
     };
   });
 
-  const { bytesFetched, fetchedChunks, fetchedChunksMetadata } = result;
+  const { bytesFetched, fetchedChunksMetadata } = result;
 
   if (fetchedChunksMetadata.length > 0) {
     const chunkLabels = fetchedChunksMetadata
@@ -113,17 +137,11 @@ export async function performBodyRead(chunks: readonly ChunkMetadata[]) {
     );
   }
 
-  const cachedChunks: Buffer[] = [];
+  return Buffer.concat(
+    parts.map(({ buffer }) => {
+      assert.ok(buffer);
 
-  for (const chunk of cachedChunksMetadata) {
-    const maybeCachedChunk = chunkCache.get(chunk.cacheKey);
-
-    if (!maybeCachedChunk) {
-      throw new FuseError(Fuse.EIO, "Expected chunk to be cached after fetch");
-    }
-
-    cachedChunks.push(maybeCachedChunk);
-  }
-
-  return Buffer.concat([...cachedChunks, ...fetchedChunks]);
+      return buffer;
+    }),
+  );
 }

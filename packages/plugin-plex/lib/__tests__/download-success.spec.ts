@@ -218,3 +218,52 @@ it("rejects when the item has no media entries", async ({
     "No media filesystem entry found for media item ID 00000000-0000-4000-8000-000000000001",
   );
 });
+
+it.for([undefined, "Original (1999) {tvdb-20}"])(
+  "refreshes the matching profile with folder %s",
+  async (
+    libraryFolder,
+    { sections, dataSourceMap, plugin, server, settings, logger },
+  ) => {
+    const hook = plugin.hooks["riven.media-item.download.success"];
+
+    expect.assert(hook);
+
+    const paths: string[] = [];
+
+    server.use(
+      sections(
+        ["1", "plex-library-path/shows"],
+        ["2", "plex-library-path/anime/shows"],
+      ),
+      http.post(
+        "http://localhost:32400/library/sections/:key/refresh",
+        ({ request }) => {
+          paths.push(new URL(request.url).searchParams.get("path") ?? "");
+
+          return HttpResponse.json({});
+        },
+      ),
+    );
+
+    await hook({
+      dataSources: dataSourceMap,
+      settings,
+      logger,
+      event: {
+        item: createMockMediaItem([
+          { baseDirectory: "shows", path: "Example/Season 01/E.mkv" },
+        ]),
+        libraryProfile: "anime",
+        libraryFolder,
+        durationMs: 1,
+        provider: null,
+        downloader: "test",
+      },
+    });
+
+    expect(paths).toStrictEqual([
+      `plex-library-path/anime/shows/${libraryFolder ?? "Example"}/Season 01`,
+    ]);
+  },
+);

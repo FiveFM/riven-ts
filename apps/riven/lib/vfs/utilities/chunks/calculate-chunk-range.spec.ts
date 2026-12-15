@@ -60,13 +60,16 @@ it.for([
 });
 
 it("accepts a request range that ends past the end of the file", () => {
-  const { chunks } = calculateChunkRange({
+  const { chunks, requestRange, bytesRequired, size } = calculateChunkRange({
     chunkSize: config.chunkSize,
     fileSize,
     fileName,
     requestRange: [fileSize - 10, fileSize + 10],
   });
 
+  expect(requestRange).toStrictEqual([fileSize - 10, fileSize - 1]);
+  expect(bytesRequired).toBe(10);
+  expect(size).toBe(10);
   expect(chunks.map(({ range }) => range)).toStrictEqual([
     [102_760_448, fileSize - 1],
   ]);
@@ -81,4 +84,35 @@ it("requires the file's chunk calculations", () => {
       requestRange: [0, 10],
     }),
   ).toThrow("Missing pre-calculated chunk data for file: unknown.mkv");
+});
+
+it.for([
+  3_213_241,
+  config.headerSize + config.chunkSize + config.minFooterSize,
+  config.headerSize + 1,
+  2048,
+])("does not produce empty chunks at EOF for a %i byte file", (size) => {
+  fileNameToFileChunkCalculationsMap.set(
+    fileName,
+    calculateFileChunks(fileName, size),
+  );
+
+  const { chunks } = calculateChunkRange({
+    chunkSize: config.chunkSize,
+    fileSize: size,
+    fileName,
+    requestRange: [Math.max(0, size - config.blockSize), size + 4095],
+  });
+
+  expect(chunks.at(-1)?.range[1]).toBe(size - 1);
+
+  for (const [index, chunk] of chunks.entries()) {
+    expect(chunk.size).toBeGreaterThan(0);
+    expect(chunk.range[1] - chunk.range[0] + 1).toBe(chunk.size);
+
+    const expectedStart =
+      index === 0 ? chunk.range[0] : (chunks[index - 1]?.range[1] ?? -1) + 1;
+
+    expect(chunk.range[0]).toBe(expectedStart);
+  }
 });

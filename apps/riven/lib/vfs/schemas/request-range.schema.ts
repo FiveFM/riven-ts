@@ -25,7 +25,7 @@ const calculateRequiredChunks = (
   const chunkAlignedStart = Math.max(0, start - headerChunk.size);
   const chunkAlignedEnd = Math.min(
     Math.max(0, end - headerChunk.size),
-    footerChunk.range[0] - 1,
+    footerChunk.range[0] - headerChunk.size - 1,
   );
 
   const lowerChunkIndex = Math.min(
@@ -72,7 +72,13 @@ const calculateRequiredChunks = (
 };
 
 export const transformRequestRangeToBounds = z.transform(
-  ({ start, end, chunkSize, fileName }: RequestRange) => {
+  ({
+    start,
+    end: requestedEnd,
+    chunkSize,
+    fileName,
+    fileSize,
+  }: RequestRange) => {
     const preCalculatedChunks =
       fileNameToFileChunkCalculationsMap.get(fileName);
 
@@ -82,6 +88,7 @@ export const transformRequestRangeToBounds = z.transform(
       );
     }
 
+    const end = Math.min(requestedEnd, fileSize - 1);
     const chunks = calculateRequiredChunks(
       start,
       end,
