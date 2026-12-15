@@ -8,6 +8,7 @@ const meta = preview.meta({
   title: "Components / Header",
   component: Header,
   args: {
+    sidebarItems: [],
     modifierKey: "⌃" as const,
   },
   parameters: {
@@ -29,7 +30,6 @@ Default.test(
     await waitFor(async () => {
       await expect(router.push).toHaveBeenCalledWith(
         "/explore?query=test%20search%20query",
-        { scroll: false },
       );
     });
   },
@@ -86,8 +86,26 @@ Default.test(
     await waitFor(async () => {
       await expect(router.replace).toHaveBeenCalledWith(
         "/explore?query=test%20search%20query",
-        { scroll: false },
       );
     });
+  },
+);
+
+Default.test(
+  "Submitting a search cancels the pending debounced navigation",
+  async ({ canvas }) => {
+    const router = getRouter();
+
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: "Search" }),
+      "dune{Enter}",
+    );
+    await waitFor(async () => {
+      await expect(router.push).toHaveBeenCalledWith("/explore?query=dune");
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    await expect(router.push).toHaveBeenCalledTimes(1);
   },
 );

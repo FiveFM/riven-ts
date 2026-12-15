@@ -31,8 +31,12 @@ export function SeasonSelector({
     control,
   });
 
-  const totalSelected = Object.keys(selectedSeasonNumbers).length;
-  const requestableSeasons = seasons.length - requestedSeasons.size;
+  const available = seasons.filter(
+    ({ number }) => !requestedSeasons.has(number),
+  );
+  const allSelected =
+    available.length > 0 &&
+    available.every(({ number }) => selectedSeasonNumbers[number] === true);
 
   return (
     <div
@@ -50,24 +54,17 @@ export function SeasonSelector({
             disabled:cursor-not-allowed disabled:opacity-50
           "
           onClick={() => {
-            const { length: selectedCount } = Object.values(
-              selectedSeasonNumbers,
-            ).filter(Boolean);
-
-            for (const season of seasons) {
-              setValue(
-                `requestedSeasons.${season.number.toString()}`,
-                selectedCount === 0,
-                {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                },
-              );
-            }
+            setValue(
+              "requestedSeasons",
+              Object.fromEntries(
+                available.map(({ number }) => [number, !allSelected]),
+              ),
+              { shouldDirty: true, shouldValidate: true },
+            );
           }}
-          disabled={requestableSeasons === 0}
+          disabled={available.length === 0}
         >
-          {totalSelected > 0 ? "Deselect all" : "Select all"}
+          {allSelected ? "Deselect all" : "Select all"}
         </button>
       </div>
       {seasons.map(({ id, number, episodes }) => {
@@ -80,13 +77,10 @@ export function SeasonSelector({
             );
           }
 
-          // if (season.completedCount < season.episodes.length) {
-          //   return (
-          //     <span className="text-muted-foreground text-xs font-normal opacity-70">
-          //       {season.completedCount}/{season.episodeCount} eps
-          //     </span>
-          //   );
-          // }
+          // A season summary can arrive without its episode list.
+          if (episodes.length === 0) {
+            return null;
+          }
 
           return (
             <span className="text-xs font-normal text-muted-foreground opacity-70">
@@ -109,16 +103,16 @@ export function SeasonSelector({
                     <Checkbox
                       {...field}
                       id={name}
-                      checked={field.value ?? false}
-                      defaultChecked={isPreviouslyRequested}
+                      checked={isPreviouslyRequested || field.value === true}
                       onCheckedChange={(checked) => {
                         setValue(name, checked === true, {
                           shouldDirty: true,
+                          shouldValidate: true,
                         });
                       }}
                       value="1"
                     />
-                    <FieldLabel htmlFor={name}>
+                    <FieldLabel className="min-h-8 flex-1" htmlFor={name}>
                       <span>Season {number}</span>
                     </FieldLabel>
                   </>

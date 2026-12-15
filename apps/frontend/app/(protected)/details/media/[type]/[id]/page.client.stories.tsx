@@ -581,6 +581,37 @@ export const UnrequestedShow = meta.story({
 });
 
 UnrequestedShow.test(
+  "Requires a season and clears the selection after deselecting all",
+  async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Request" }),
+    );
+
+    const dialog = within(canvasElement.ownerDocument.body).getByRole(
+      "alertdialog",
+    );
+    const controls = within(dialog);
+    const submit = controls.getByRole("button", { name: "Request Selected" });
+
+    await expect(submit).toBeDisabled();
+    await userEvent.click(controls.getByRole("button", { name: "Select all" }));
+    await waitFor(async () => {
+      await expect(submit).toBeEnabled();
+    });
+    await userEvent.click(
+      controls.getByRole("button", { name: "Deselect all" }),
+    );
+    await waitFor(async () => {
+      await expect(submit).toBeDisabled();
+    });
+    await expect(
+      controls.getByRole("button", { name: "Select all" }),
+    ).toBeVisible();
+    await userEvent.click(controls.getByRole("button", { name: "Cancel" }));
+  },
+);
+
+UnrequestedShow.test(
   'Requests the show when the "Request" button is clicked',
   async ({ canvas, context }) => {
     await requestItemSeasons(context, new Set([1]));

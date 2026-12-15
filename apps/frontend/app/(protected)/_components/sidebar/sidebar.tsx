@@ -42,12 +42,13 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
   return (
     <aside
       className="
-        top-0 left-0 z-50 hidden h-screen w-14 flex-col items-center border-r
-        border-white/5 bg-background/40 backdrop-blur-md
+        top-0 left-0 z-50 hidden h-full w-14 flex-col items-center
+        overflow-y-auto border-r border-white/5 bg-background/40
+        backdrop-blur-md
         md:flex
       "
     >
-      <div className="flex h-18 w-full items-center justify-center">
+      <div className="flex h-18 w-full shrink-0 items-center justify-center">
         <div className="flex items-center justify-center text-primary">
           <Mountain className="size-5" />
         </div>

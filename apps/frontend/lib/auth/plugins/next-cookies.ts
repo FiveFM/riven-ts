@@ -61,6 +61,7 @@ export const nextCookiesClientPlugin = {
             const cookieStore = await cookies();
             const excludedHeaders = new Set([
               "content-length",
+              "transfer-encoding",
               "content-type",
               "cookie",
             ]);

@@ -1,4 +1,5 @@
 import { expect, within } from "storybook/test";
+import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import { preview } from "#.storybook/preview.tsx";
 import HomePage from "#app/(protected)/(home)/page.tsx";
@@ -140,4 +141,9 @@ export const WithRecentlyAdded = Default.extend({
   beforeEach({ msw }) {
     msw.use(createRecentlyAddedHandler());
   },
+});
+
+export const Mobile = Default.extend({
+  parameters: { viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: "iphone5", isRotated: false } },
 });

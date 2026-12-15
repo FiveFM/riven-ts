@@ -156,8 +156,8 @@ export function LibraryPage({
           >
             <header
               className="
-                flex flex-col justify-between gap-6 pt-32
-                md:flex-row md:items-end md:pt-0
+                flex flex-col justify-between gap-6
+                md:flex-row md:items-end
               "
             >
               <div className="space-y-2">
@@ -184,6 +184,7 @@ export function LibraryPage({
                 lastSubmittedSearchRef={lastSubmittedSearchRef}
               />
             </header>
+            <h2 className="sr-only">Library results</h2>
             {results.length > 0 ? (
               <CardSelectionProvider
                 actions={[
@@ -299,6 +300,7 @@ export function LibraryPage({
                     }
                     button={
                       <Button
+                        asChild
                         variant="outline"
                         className="
                           border-white/10

@@ -83,7 +83,7 @@ export function LibrarySearchInputs({
           md:block
         "
       />
-      <div className="flex shrink gap-2">
+      <div className="flex max-w-full flex-wrap gap-2">
         <Select
           {...register("type")}
           defaultValue={defaultValues?.type ?? ""}
@@ -92,7 +92,7 @@ export function LibrarySearchInputs({
             handleFilterChange();
           }}
         >
-          <SelectTrigger aria-label="Type" className="w-30 space-y-0">
+          <SelectTrigger aria-label="Type" className="w-30 grow space-y-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -109,7 +109,7 @@ export function LibrarySearchInputs({
             handleFilterChange();
           }}
         >
-          <SelectTrigger aria-label="State" className="w-45 space-y-0">
+          <SelectTrigger aria-label="State" className="w-45 grow space-y-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

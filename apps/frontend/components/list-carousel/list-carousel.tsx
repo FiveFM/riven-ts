@@ -32,7 +32,7 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
           <CarouselItem
             key={item.id}
             className={cn(
-              "max-w-max basis-1/3 pl-3 animation-duration-700",
+              "basis-auto pl-3 animation-duration-700",
               !ignoreAnimation && fly,
             )}
             style={{ animationDelay: `${(i * 50).toString()}ms` }}
@@ -49,8 +49,8 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
           </CarouselItem>
         ))}
       </CarouselContent>
-      <CarouselPrevious type="button" />
-      <CarouselNext type="button" />
+      <CarouselPrevious className="max-md:-left-9" type="button" />
+      <CarouselNext className="max-md:-right-9" type="button" />
     </Carousel>
   );
 }

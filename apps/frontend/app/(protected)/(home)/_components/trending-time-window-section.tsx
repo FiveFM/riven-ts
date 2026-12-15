@@ -34,7 +34,7 @@ export function TrendingTimeWindowSection({
 
   return (
     <>
-      <div className="mb-1 flex items-center justify-between">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3">
         <SectionHeading title={title} />
         <TrendingItemsActions
           aria-label={`${title} actions`}

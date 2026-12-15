@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { HttpResponse } from "msw/http";
 import { expect, waitFor } from "storybook/test";
+import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_LIBRARY_ITEMS } from "#app/(protected)/library/_queries/get-library-items.query.ts";
@@ -265,4 +266,9 @@ export const NoItemsMatchingFilter = Default.extend({
       ).toBeInTheDocument();
     });
   },
+});
+
+export const Mobile = Default.extend({
+  parameters: { viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: "iphone5", isRotated: false } },
 });

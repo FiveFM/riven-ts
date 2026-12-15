@@ -1,10 +1,17 @@
 "use client";
 
 import { Menu, Search } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { useDebounce, useEvent, useLifecycles, useUnmount } from "react-use";
+import {
+  useDebounce,
+  useEvent,
+  useLifecycles,
+  useMedia,
+  useUnmount,
+} from "react-use";
 
 import { Button } from "#components/_ui/button.tsx";
 import {
@@ -13,18 +20,34 @@ import {
   InputGroupInput,
 } from "#components/_ui/input-group.tsx";
 import { Kbd } from "#components/_ui/kbd.tsx";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "#components/_ui/sheet.tsx";
+import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
 
+import { LogOutButton } from "./sidebar/_components/log-out-button.tsx";
+
+import type { SidebarItem } from "./sidebar/sidebar.tsx";
 import type { RedirectType } from "next/dist/client/components/redirect-error";
 
 interface HeaderProps {
+  sidebarItems: readonly SidebarItem[];
   modifierKey: "⌘" | "⌃";
 }
 
 /**
  * Top bar with the global search input (focused with ⌘/Ctrl+K) that navigates
- * to the explore page.
+ * to the explore page, plus navigation on small screens.
  */
-export function Header({ modifierKey }: HeaderProps) {
+export function Header({ modifierKey, sidebarItems }: HeaderProps) {
+  const menuTitle = useRef<HTMLHeadingElement>(null);
+  const isDesktop = useMedia("(min-width: 48rem)", false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -78,7 +101,7 @@ export function Header({ modifierKey }: HeaderProps) {
     const navigationUrl =
       `/explore?query=${encodeURIComponent(query)}` as const;
 
-    router[navigationType](navigationUrl, { scroll: false });
+    router[navigationType](navigationUrl);
   }
 
   const onSubmit = form.handleSubmit(({ query }) => {
@@ -87,7 +110,7 @@ export function Header({ modifierKey }: HeaderProps) {
 
   const [, cancelNavigateToSearch] = useDebounce(
     () => {
-      if (form.getFieldState("query").isDirty) {
+      if (inputValue !== (searchParams.get("query") ?? "")) {
         void onSubmit();
       }
     },
@@ -121,7 +144,8 @@ export function Header({ modifierKey }: HeaderProps) {
     >
       <div
         className="
-          pointer-events-auto flex w-full items-center justify-between gap-6
+          pointer-events-auto flex w-full items-center justify-between gap-4
+          md:pr-6
         "
       >
         <form
@@ -129,7 +153,11 @@ export function Header({ modifierKey }: HeaderProps) {
             mx-auto w-full max-w-lg transition-all duration-300
             focus-within:max-w-xl
           "
-          onSubmit={() => void onSubmit()}
+          onSubmit={(event) => {
+            cancelNavigateToSearch();
+
+            void onSubmit(event);
+          }}
         >
           <InputGroup
             className="
@@ -156,15 +184,22 @@ export function Header({ modifierKey }: HeaderProps) {
                   }}
                   placeholder="Search movies, shows, people..."
                   aria-label="Search"
+                  enterKeyHint="search"
                   className="
-                    text-sm font-medium
+                    font-medium
                     placeholder:text-white/40
                   "
                   autoComplete="off"
                 />
               )}
             />
-            <InputGroupAddon align="inline-end" className="pr-4">
+            <InputGroupAddon
+              align="inline-end"
+              className="
+                hidden pr-4
+                md:flex
+              "
+            >
               <Kbd
                 className="
                   h-5 min-h-0 border-white/10 bg-white/5 px-1.5 text-[10px]
@@ -177,22 +212,68 @@ export function Header({ modifierKey }: HeaderProps) {
           </InputGroup>
         </form>
 
-        <div className="flex items-center gap-2">
-          <div className="md:hidden">
-            {/* <NotificationCenter className="bg-background/60 rounded-xl backdrop-blur-md" /> */}
-          </div>
+        {!isDesktop && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                aria-label="Open navigation"
+                className="
+                  size-10 shrink-0 rounded-xl bg-background/60 backdrop-blur-md
+                  md:hidden
+                "
+              >
+                <Menu className="size-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              aria-describedby={undefined}
+              onOpenAutoFocus={(event) => {
+                // Radix skips links and would focus the theme switcher, opening its tooltip.
+                event.preventDefault();
 
-          <Button
-            variant="ghost"
-            className="
-              size-10 rounded-xl bg-background/60 backdrop-blur-md
-              md:hidden
-            "
-            // onClick={() => SidebarStore.toggle()}
-          >
-            <Menu className="size-5" />
-          </Button>
-        </div>
+                menuTitle.current?.focus();
+              }}
+              className="overflow-y-auto"
+            >
+              <SheetHeader>
+                <SheetTitle ref={menuTitle} tabIndex={-1}>
+                  Navigation
+                </SheetTitle>
+              </SheetHeader>
+              <nav
+                className="flex flex-col gap-1 px-3"
+                aria-label="Main Navigation"
+              >
+                {sidebarItems
+                  .filter((item) => !item.hidden)
+                  .map((item) => (
+                    <SheetClose key={item.href} asChild>
+                      <Link
+                        href={item.href}
+                        aria-current={
+                          pathname === item.href ? "page" : undefined
+                        }
+                        className="
+                          flex min-h-11 items-center gap-3 rounded-md px-3
+                          hover:bg-accent/80
+                          aria-[current=page]:bg-accent
+                          [&_svg]:size-5
+                        "
+                      >
+                        {item.icon}
+                        {item.label}
+                      </Link>
+                    </SheetClose>
+                  ))}
+              </nav>
+              <SheetFooter className="flex-row items-center justify-between">
+                <ThemeSwitcher />
+                <LogOutButton />
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
     </header>
   );

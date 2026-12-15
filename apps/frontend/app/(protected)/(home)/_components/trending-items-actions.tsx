@@ -34,7 +34,13 @@ export function TrendingItemsActions({
   ...props
 }: TrendingItemsActionsProps) {
   return (
-    <section className="flex items-center gap-3" {...props}>
+    <section
+      className="
+        flex flex-wrap items-center gap-2
+        sm:gap-3
+      "
+      {...props}
+    >
       <AnimatedToggle
         options={TRENDING_TIME_OPTIONS}
         onChange={(newTimeWindow) => {
@@ -44,10 +50,10 @@ export function TrendingItemsActions({
       <Button
         asChild
         className="
-          h-9 w-24 rounded-xl border border-white/10 bg-black/20 text-xs
-          font-bold text-muted-foreground shadow-inner backdrop-blur-md
-          transition-all
+          h-9 rounded-xl border border-white/10 bg-black/20 text-xs font-bold
+          text-muted-foreground shadow-inner backdrop-blur-md transition-all
           hover:bg-black/40 hover:text-foreground
+          sm:w-24
         "
         variant="ghost"
         type="button"

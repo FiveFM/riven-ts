@@ -44,14 +44,7 @@ export function RequestShowAction({
     zodResolver(RequestShowFormSchema),
     {
       formProps: {
-        defaultValues: {
-          requestedSeasons: Object.fromEntries(
-            [...requestedSeasons.values()].map((seasonNumber) => [
-              seasonNumber.toString(),
-              true,
-            ]),
-          ),
-        },
+        defaultValues: { requestedSeasons: {} },
       },
       actionProps: callbacks,
     },
@@ -76,6 +69,7 @@ export function RequestShowAction({
         setIsOpen(open);
       }}
       isExecuting={action.isExecuting}
+      submitDisabled={!form.formState.isValid}
       onSubmit={(event) => void handleSubmitWithAction(event)}
       title={`Requesting "${title}"`}
       description="This will send a request to Riven to add this media."

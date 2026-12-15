@@ -25,6 +25,7 @@ export interface BaseItemActionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   isExecuting: boolean;
+  submitDisabled?: boolean;
   /** Called when the dialog's form is submitted. */
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   title: string;
@@ -40,6 +41,7 @@ export function BaseItemAction({
   open,
   onOpenChange,
   isExecuting,
+  submitDisabled = false,
   onSubmit,
   title,
   description,
@@ -48,7 +50,12 @@ export function BaseItemAction({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger asChild>{triggerButton}</AlertDialogTrigger>
-      <AlertDialogContent className="border border-white/10 bg-zinc-950/95 backdrop-blur-2xl">
+      <AlertDialogContent
+        className="
+          max-h-[calc(100dvh-1rem)] overflow-y-auto border border-white/10
+          bg-zinc-950/95 backdrop-blur-2xl
+        "
+      >
         <form onSubmit={onSubmit}>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -59,7 +66,7 @@ export function BaseItemAction({
           {content}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button disabled={isExecuting} type="submit">
+            <Button disabled={isExecuting || submitDisabled} type="submit">
               {isExecuting && (
                 <Loader2 className="mr-1 inline-block animate-spin" />
               )}

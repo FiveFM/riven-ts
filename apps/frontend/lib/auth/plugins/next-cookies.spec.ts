@@ -54,6 +54,7 @@ it("forwards the incoming request headers and cookies to Better Auth", async () 
   nextHeaders.requestHeaders.set("x-forwarded-for", "riven.example.net");
   nextHeaders.requestHeaders.set("Content-Type", "text/html");
   nextHeaders.requestHeaders.set("content-length", "123");
+  nextHeaders.requestHeaders.set("Transfer-Encoding", "chunked");
   nextHeaders.requestHeaders.set("cookie", "stale=cookie");
   nextHeaders.requestHeaders.set("origin", "https://riven.example.com");
 

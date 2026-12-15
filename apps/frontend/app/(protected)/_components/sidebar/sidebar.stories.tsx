@@ -9,6 +9,7 @@ import {
   User,
 } from "lucide-react";
 import { DateTime } from "luxon";
+import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import { preview } from "#.storybook/preview.tsx";
 import { Sidebar } from "#app/(protected)/_components/sidebar/sidebar.tsx";
@@ -65,4 +66,9 @@ export const LoggedOut = meta.story({
   args: {
     user: undefined,
   },
+});
+
+export const Landscape = LoggedIn.extend({
+  parameters: { viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: "iphone14", isRotated: true } },
 });

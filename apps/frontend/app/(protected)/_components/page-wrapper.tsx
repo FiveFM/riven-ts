@@ -33,18 +33,25 @@ export function PageWrapper({
   return (
     <div
       className="
-        relative grid h-screen w-screen grid-cols-1 overflow-hidden
+        relative grid h-dvh w-full grid-cols-1 grid-rows-1 overflow-hidden
         bg-background
         md:grid-cols-[auto_1fr]
       "
     >
       <Sidebar items={sidebarItems} currentPath={pathname} user={user} />
-      <Header modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"} />
-      <PageShell className="z-1">
+      <Header
+        sidebarItems={sidebarItems}
+        modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"}
+      />
+      <PageShell
+        className="
+          z-1
+          max-md:mt-11
+        "
+      >
         <ImmersiveBackground />
         <main>{children}</main>
       </PageShell>
-      {/* <MobileNav /> */}
     </div>
   );
 }

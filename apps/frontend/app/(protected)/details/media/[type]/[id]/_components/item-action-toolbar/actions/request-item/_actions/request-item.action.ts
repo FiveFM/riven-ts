@@ -5,7 +5,10 @@ import { permissionActionClient } from "#lib/server-actions/action-client.ts";
 
 import { REQUEST_ITEM } from "../_mutations/request-item.mutation";
 import { ExternalIds } from "../_schemas/external-ids.schema";
-import { RequestShowFormSchema } from "../_schemas/request-show.form-schema";
+import {
+  RequestShowFormSchema,
+  selectedSeasonNumbers,
+} from "../_schemas/request-show.form-schema";
 
 export const requestItem = permissionActionClient
   .metadata({
@@ -31,7 +34,7 @@ export const requestItem = permissionActionClient
             requestedBy: ctx.auth.user.email,
             ...(requestedSeasons
               ? {
-                  requestedSeasons: Object.keys(requestedSeasons).map(Number),
+                  requestedSeasons: selectedSeasonNumbers(requestedSeasons),
                   type: "show",
                 }
               : {
