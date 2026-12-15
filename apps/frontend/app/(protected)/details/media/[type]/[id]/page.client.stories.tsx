@@ -611,10 +611,10 @@ UnrequestedShow.test(
     );
     await waitFor(async () => {
       await expect(submit).toBeDisabled();
+      await expect(
+        controls.getByRole("button", { name: "Select all" }),
+      ).toBeVisible();
     });
-    await expect(
-      controls.getByRole("button", { name: "Select all" }),
-    ).toBeVisible();
     await userEvent.click(controls.getByRole("button", { name: "Cancel" }));
   },
 );
