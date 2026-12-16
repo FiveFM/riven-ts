@@ -210,3 +210,27 @@ Mobile.test(
     await expect(args.onClear).toHaveBeenCalledOnce();
   },
 );
+
+Mobile.test(
+  "Rejects dates outside the catalog range before applying",
+  async ({ args, canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /filters/iu }));
+
+    const dialog = within(
+      await body.findByRole("dialog", { name: /filters/iu }),
+    );
+
+    await userEvent.type(
+      dialog.getByRole("textbox", { name: /release date to/iu }),
+      "2100-01-01",
+    );
+    await userEvent.click(dialog.getByRole("button", { name: /apply/iu }));
+
+    await expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "1800 to 2099",
+    );
+    await expect(args.onApply).not.toHaveBeenCalled();
+  },
+);

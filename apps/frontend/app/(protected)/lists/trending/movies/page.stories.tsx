@@ -2,7 +2,7 @@ import { UUID } from "@repo/util-plugin-sdk/schemas/utilities/uuid.schema";
 
 import { faker } from "@faker-js/faker";
 import { HttpResponse } from "msw/http";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import preview from "#.storybook/preview.tsx";
@@ -79,6 +79,12 @@ Mobile.test(
     await expect(
       await canvas.findByText("Filtered Action"),
     ).toBeInTheDocument();
+    // Let the popover finish restoring focus before using the page controls.
+    await waitFor(async () => {
+      await expect(
+        body.queryByRole("dialog", { hidden: true }),
+      ).not.toBeInTheDocument();
+    });
     await userEvent.click(canvas.getByRole("button", { name: /^clear$/iu }));
     await expect(
       await canvas.findByRole("heading", { name: "Trending Movies" }),

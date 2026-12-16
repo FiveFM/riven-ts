@@ -8,6 +8,11 @@ import { discoverTvQueryParamsSchema } from "../__generated__/zod/discoverTvSche
 import type { TmdbMediaType } from "../datasource/tmdb.datasource.ts";
 import type { TmdbDiscoveryInput } from "../schema/inputs/tmdb-discovery.input.ts";
 
+// TMDB silently ignores years outside this range.
+const ReleaseDate = z.iso
+  .date()
+  .refine((date) => date >= "1800-01-01" && date <= "2099-12-31");
+
 /** Map the shared controls to TMDB's movie and TV Discover endpoints. */
 export function discoveryParams(
   type: TmdbMediaType,
@@ -27,11 +32,11 @@ export function discoveryParams(
   };
 
   if (filters.releaseDateFrom) {
-    params[`${dateField}.gte`] = z.iso.date().parse(filters.releaseDateFrom);
+    params[`${dateField}.gte`] = ReleaseDate.parse(filters.releaseDateFrom);
   }
 
   if (filters.releaseDateTo) {
-    params[`${dateField}.lte`] = z.iso.date().parse(filters.releaseDateTo);
+    params[`${dateField}.lte`] = ReleaseDate.parse(filters.releaseDateTo);
   }
 
   if (filters.language) {

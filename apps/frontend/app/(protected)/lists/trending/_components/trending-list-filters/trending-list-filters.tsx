@@ -447,7 +447,8 @@ export function TrendingListFilters({
               {(form.formState.errors.releaseDateFrom ??
                 form.formState.errors.releaseDateTo) && (
                 <p role="alert" className="text-sm">
-                  Enter a valid date range in YYYY-MM-DD format.
+                  Enter dates from 1800 to 2099 in YYYY-MM-DD format, earliest
+                  first.
                 </p>
               )}
               <Separator />

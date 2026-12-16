@@ -2,6 +2,12 @@ import { MediaItemContentRating } from "@repo/util-plugin-sdk/dto/enums/content-
 
 import z from "zod";
 
+// TMDB silently ignores years outside this range.
+const ReleaseDate = z.iso
+  .date()
+  .refine((date) => date >= "1800-01-01" && date <= "2099-12-31")
+  .or(z.literal(""));
+
 const IntRange = z
   .tuple([z.int().nonnegative(), z.int().nonnegative()])
   .refine(([min, max]) => min <= max, {
@@ -19,8 +25,8 @@ export const TrendingListFiltersFormSchema = z
     contentRatings: z.partialRecord(MediaItemContentRating, z.boolean()),
     genres: z.record(z.int(), z.boolean()),
     language: z.string(),
-    releaseDateFrom: z.iso.date().or(z.literal("")),
-    releaseDateTo: z.iso.date().or(z.literal("")),
+    releaseDateFrom: ReleaseDate,
+    releaseDateTo: ReleaseDate,
     runtime: IntRange,
     voteAverage: FloatRange,
     voteCount: IntRange,
