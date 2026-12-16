@@ -51,6 +51,18 @@ Default.test("Renders the initial page of items", async ({ canvas }) => {
 });
 
 Default.test(
+  "Skips pagination when the initial page is complete",
+  { args: { initialHasMore: false } },
+  async ({ args, canvas }) => {
+    await expect(await canvas.findAllByRole("link")).toHaveLength(pageSize);
+    await expect(
+      canvas.queryByRole("button", { name: /load more/iu }),
+    ).not.toBeInTheDocument();
+    await expect(args.fetchPage).not.toHaveBeenCalled();
+  },
+);
+
+Default.test(
   "Clicking Load More appends the next page",
   async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /load more/iu }));
@@ -153,20 +165,26 @@ export const Animated = meta.story({
 });
 
 Animated.test(
-  "Staggers each page's items from its own first item",
+  "Starts all cards immediately on the initial and next page",
   async ({ canvas }) => {
     const getAnimationDelay = async (name: RegExp) => {
       const link = await canvas.findByRole("link", { name });
 
-      return link.parentElement?.style.animationDelay;
+      const card = link.parentElement;
+
+      expect.assert(card);
+
+      await expect(card).toHaveClass("animate-(--animate-fly-in)");
+
+      return getComputedStyle(card).animationDelay;
     };
 
-    await expect(await getAnimationDelay(/Result 2\b/u)).toBe("30ms");
+    await expect(await getAnimationDelay(/Result 2\b/u)).toBe("0s");
 
     await userEvent.click(canvas.getByRole("button", { name: /load more/iu }));
 
-    await expect(await getAnimationDelay(/Result 21\b/u)).toBe("0ms");
-    await expect(await getAnimationDelay(/Result 22\b/u)).toBe("30ms");
+    await expect(await getAnimationDelay(/Result 21\b/u)).toBe("0s");
+    await expect(await getAnimationDelay(/Result 22\b/u)).toBe("0s");
   },
 );
 
