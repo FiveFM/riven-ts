@@ -71,3 +71,29 @@ it("marks the newly requested items as requested", async ({
 
   expect(show.state).toBe("partially_completed");
 });
+
+it("reopens a completed partial request when a new season has no local row", async ({
+  em,
+  seeders: { seedPartiallyRequestedShow },
+  services: { itemRequestService },
+}) => {
+  const { show } = await seedPartiallyRequestedShow();
+  const request = await show.itemRequest.loadOrFail();
+
+  expect(request.state).toBe("completed");
+  await expect(show.seasons.loadCount({ where: { number: 9 } })).resolves.toBe(
+    0,
+  );
+
+  const { item } = await itemRequestService.requestShow({
+    tvdbId: show.tvdbId,
+    seasons: [9],
+  });
+
+  await em.refreshOrFail(request);
+
+  expect(item.id).toBe(request.id);
+  expect(request.seasons).toStrictEqual([1, 2, 3, 9]);
+  expect(request.state).toBe("processing");
+  expect(request.completedAt).toBeNull();
+});

@@ -31,7 +31,7 @@ export class ShowResolver {
     });
   }
 
-  @FieldResolver(() => Season)
+  @FieldResolver(() => Season, { nullable: true })
   public async season(
     @Root() show: Show,
     @Arg("number", () => Int) number: number,
@@ -40,13 +40,7 @@ export class ShowResolver {
       where: { number },
     });
 
-    if (!season) {
-      throw new Error(
-        `Season ${number.toString()} not found for show ${show.id}`,
-      );
-    }
-
-    return season;
+    return season ?? null;
   }
 
   @FieldResolver(() => Int)

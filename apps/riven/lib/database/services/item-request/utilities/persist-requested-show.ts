@@ -108,6 +108,13 @@ export async function persistRequestedShow(
     itemRequest.seasons &&
     requestedSeasonsDifference.size > 0
   ) {
+    // A partial import may have no rows for the added seasons. In that case
+    // there is no season change for the state subscriber to observe.
+    if (existingItem.isPartialRequest && existingItem.state === "completed") {
+      existingItem.state = "processing";
+      existingItem.completedAt = null;
+    }
+
     await markSeasonsAsRequested(em, existingItem, itemRequest.seasons);
   }
 

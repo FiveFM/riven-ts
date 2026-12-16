@@ -150,16 +150,6 @@ it.for([
     error:
       "Season number and episode number must be provided for episode type media items.",
   },
-  {
-    scenario: "a season that does not exist",
-    variables: { type: "season", seasonNumber: 99 },
-    error: "Season number 99 not found for this item request.",
-  },
-  {
-    scenario: "an episode that does not exist",
-    variables: { type: "episode", seasonNumber: 2, episodeNumber: 99 },
-    error: "Episode number 99 not found for season 2 in this item request.",
-  },
 ] as const)(
   "returns an error when requesting $scenario",
   async (
@@ -174,3 +164,65 @@ it.for([
     expect(errors).toMatchObject([{ message: error }]);
   },
 );
+
+it.for([
+  { type: "season", seasonNumber: 99 },
+  { type: "episode", seasonNumber: 99, episodeNumber: 1 },
+  { type: "episode", seasonNumber: 2, episodeNumber: 99 },
+] as const)(
+  "returns no action target for an unindexed $type",
+  async (variables, { indexedShowContext: { indexedShow }, getMediaItem }) => {
+    const { data, errors } = await getMediaItem({
+      tvdbId: indexedShow.tvdbId,
+      ...variables,
+    });
+
+    expect(errors).toBeUndefined();
+    expect(data?.itemRequestByExternalIds?.mediaItem).toBeNull();
+    expect(data?.itemRequestByExternalIds?.primaryMediaItem?.id).toBe(
+      indexedShow.id,
+    );
+  },
+);
+
+it("keeps the show and indexed seasons available when one season is missing", async ({
+  indexedShowContext: { indexedShow },
+  gqlContext,
+  gqlServer,
+}) => {
+  const { body } = await gqlServer.executeOperation(
+    {
+      query: gql`
+        query ItemRequestResolverSpecSeasonState($tvdbId: String!) {
+          itemRequestByExternalIds(tvdbId: $tvdbId) {
+            primaryMediaItem {
+              ... on Show {
+                id
+                existing: season(number: 2) {
+                  number
+                }
+                missing: season(number: 99) {
+                  id
+                }
+              }
+            }
+          }
+        }
+      `,
+      variables: { tvdbId: indexedShow.tvdbId },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data).toMatchObject({
+    itemRequestByExternalIds: {
+      primaryMediaItem: {
+        id: indexedShow.id,
+        existing: { number: 2 },
+        missing: null,
+      },
+    },
+  });
+});

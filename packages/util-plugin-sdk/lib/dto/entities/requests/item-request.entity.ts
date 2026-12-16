@@ -170,14 +170,8 @@ export class ItemRequest {
       },
     });
 
-    if (!season) {
-      throw new Error(
-        `Season number ${seasonNumber.toString()} not found for this item request.`,
-      );
-    }
-
-    if (type === "season") {
-      return season;
+    if (!season || type === "season") {
+      return season ?? null;
     }
 
     assert.ok(
@@ -191,12 +185,6 @@ export class ItemRequest {
       },
     });
 
-    if (!episode) {
-      throw new Error(
-        `Episode number ${episodeNumber.toString()} not found for season ${seasonNumber.toString()} in this item request.`,
-      );
-    }
-
-    return episode;
+    return episode ?? null;
   }
 }
