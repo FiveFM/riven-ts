@@ -19,15 +19,19 @@ import type { HTMLAttributes } from "react";
 
 type Cast = Pick<CastMember, "id" | "name" | "character" | "profileUrl">[];
 
+const MAX_DISPLAYED_CAST = 20;
+
 interface CastMemberCarouselProps {
   cast: Cast;
 }
 
 function CastMemberCarousel({ cast }: CastMemberCarouselProps) {
+  const visibleCast = cast.slice(0, MAX_DISPLAYED_CAST);
+
   return (
     <Carousel opts={{ dragFree: true, slidesToScroll: "auto" }}>
       <CarouselContent className="-ml-3">
-        {cast.map((member) => (
+        {visibleCast.map((member) => (
           <CarouselItem key={member.id} className="basis-auto pl-3">
             <PortraitCard
               title={member.name}

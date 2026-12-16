@@ -94,7 +94,13 @@ export async function ItemActionToolbar({
                   new Set(data?.itemRequestByExternalIds?.seasons)
                 }
                 seasons={
-                  prefetchedSeasons ?? (await fetchItemSeasons(externalId))
+                  (
+                    prefetchedSeasons ?? (await fetchItemSeasons(externalId))
+                  )?.map(({ id, number, episodes }) => ({
+                    id,
+                    number,
+                    episodeCount: episodes.length,
+                  })) ?? null
                 }
               />
             )}

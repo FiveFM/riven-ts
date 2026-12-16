@@ -16,7 +16,8 @@ interface SeasonSelectorProps extends Pick<
   "className"
 > {
   seasons: (Pick<IndexerSeason, "id" | "number"> & {
-    episodes: Pick<IndexerEpisode, "id" | "number">[];
+    episodes?: Pick<IndexerEpisode, "id" | "number">[];
+    episodeCount?: number;
   })[];
   requestedSeasons: Set<number>;
 }
@@ -67,8 +68,9 @@ export function SeasonSelector({
           {allSelected ? "Deselect all" : "Select all"}
         </button>
       </div>
-      {seasons.map(({ id, number, episodes }) => {
+      {seasons.map(({ id, number, episodes, episodeCount }) => {
         const isPreviouslyRequested = requestedSeasons.has(number);
+        const resolvedEpisodeCount = episodeCount ?? episodes?.length ?? 0;
 
         function renderContent() {
           if (isPreviouslyRequested) {
@@ -78,13 +80,13 @@ export function SeasonSelector({
           }
 
           // A season summary can arrive without its episode list.
-          if (episodes.length === 0) {
+          if (resolvedEpisodeCount === 0) {
             return null;
           }
 
           return (
             <span className="text-xs font-normal text-muted-foreground opacity-70">
-              {episodes.length} eps
+              {resolvedEpisodeCount} eps
             </span>
           );
         }
