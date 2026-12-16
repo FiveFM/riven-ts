@@ -10,8 +10,11 @@ export const GET_FILTERED_TMDB_TRENDING_SHOWS: TypedDocumentNode<
   GetFilteredTmdbTrendingShowsQuery,
   GetFilteredTmdbTrendingShowsQueryVariables
 > = gql`
-  query GetFilteredTmdbTrendingShows($page: Int!) {
-    tmdbTrendingShows(timeWindow: day, page: $page) {
+  query GetFilteredTmdbTrendingShows(
+    $page: Int!
+    $filters: TmdbDiscoveryInput
+  ) {
+    tmdbTrendingShows(timeWindow: day, page: $page, filters: $filters) {
       id
       title
       overview

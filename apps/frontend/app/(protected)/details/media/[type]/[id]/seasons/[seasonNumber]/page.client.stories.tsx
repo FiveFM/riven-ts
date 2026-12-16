@@ -4,7 +4,10 @@ import { expect, waitFor, within } from "storybook/test";
 import preview from "#.storybook/preview.tsx";
 import { GET_ITEM_SEASONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-seasons/_queries/get-item-seasons.query.ts";
 import { api } from "#mocks/graphql.ts";
-import { createSeasonStateHandlers } from "#mocks/handlers/season-state.handler.ts";
+import {
+  createSeasonStateHandlers,
+  pendingSeasonHandlers,
+} from "#mocks/handlers/season-state.handler.ts";
 
 import { SeasonDetailsPage } from "./page.client.tsx";
 import { season, show } from "./season.fixtures.ts";
@@ -137,6 +140,30 @@ EpisodeStateChanged.test(
       await expect(
         canvas.getAllByRole("status", { name: /^completed$/iu }),
       ).toHaveLength(4);
+    });
+  },
+);
+
+export const AwaitingIndex = meta.story({
+  beforeEach({ msw }) {
+    msw.use(...pendingSeasonHandlers(season.number));
+  },
+});
+
+AwaitingIndex.test(
+  "Shows the requested season and episodes before indexing",
+  async ({ canvas }) => {
+    await canvas.findByRole("list");
+    await waitFor(async () => {
+      await expect(canvas.getAllByLabelText(/^requested$/iu)).toHaveLength(
+        season.episodes.length + 1,
+      );
+      await expect(
+        canvas.queryByLabelText(/^unrequested$/iu),
+      ).not.toBeInTheDocument();
+      await expect(
+        canvas.queryByRole("button", { name: /^request( more)?$/iu }),
+      ).not.toBeInTheDocument();
     });
   },
 );

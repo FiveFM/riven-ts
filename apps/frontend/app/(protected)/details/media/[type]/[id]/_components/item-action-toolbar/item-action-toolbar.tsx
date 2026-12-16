@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { fly } from "#components/_animations/fly.ts";
 import { query } from "#lib/graphql/client.ts";
 
+import { isSeasonRequested } from "../../_utilities/is-season-requested.ts";
 import { fetchItemSeasons } from "../item-seasons/_data-access/fetch-item-seasons.ts";
 import { RefreshOnItemRequestChange } from "./_components/refresh-on-item-request-change.tsx";
 import { GET_MEDIA_ITEM_ACTIONS } from "./_queries/get-media-item-actions.query.ts";
@@ -18,6 +19,8 @@ import type { MediaItemAction } from "@repo/util-plugin-sdk/dto/enums/media-item
 type ItemActionToolbarProps = {
   title: string;
   externalId: string;
+  /** Discovery pages must never expose whole-series destructive actions. */
+  requestsOnly?: boolean;
   mediaType: MediaItemType;
   episodeNumber?: number;
   seasonNumber?: number;
@@ -40,6 +43,7 @@ type ItemActionToolbarProps = {
 
 export async function ItemActionToolbar({
   externalId,
+  requestsOnly = false,
   mediaType,
   episodeNumber,
   seasonNumber,
@@ -65,10 +69,40 @@ export async function ItemActionToolbar({
       : Promise.resolve(null),
   ]);
 
+  const request = data?.itemRequestByExternalIds;
+  const pendingRequest =
+    request &&
+    (seasonNumber === undefined || isSeasonRequested(request, seasonNumber));
+  const actions: MediaItemAction[] =
+    request?.mediaItem?.availableActions ??
+    (pendingRequest
+      ? []
+      : [mediaType === "movie" ? "request_single" : "request_multiple"]);
   const availableActions = new Set<MediaItemAction>(
-    data?.itemRequestByExternalIds?.mediaItem?.availableActions ?? [
-      mediaType === "movie" ? "request_single" : "request_multiple",
-    ],
+    requestsOnly
+      ? actions.filter(
+          (action) =>
+            action === "request_single" ||
+            action === "request_multiple" ||
+            action === "request_more",
+        )
+      : actions,
+  );
+
+  const showRequest =
+    mediaType !== "movie" &&
+    (availableActions.has("request_multiple") ||
+      availableActions.has("request_more"));
+  const seasons = showRequest
+    ? (prefetchedSeasons ?? (await fetchItemSeasons(externalId)))
+    : null;
+  const requestedSeasons = new Set(
+    seasons
+      ?.filter(({ number }) => isSeasonRequested(request, number))
+      .map(({ number }) => number),
+  );
+  const canRequestSeasons = seasons?.some(
+    ({ number }) => !requestedSeasons.has(number),
   );
 
   const targetIds = {
@@ -84,26 +118,18 @@ export async function ItemActionToolbar({
           {availableActions.has("request_single") && mediaType === "movie" && (
             <RequestMovieAction title={title} externalIds={externalIds} />
           )}
-          {(availableActions.has("request_multiple") ||
-            availableActions.has("request_more")) &&
-            mediaType !== "movie" && (
-              <RequestShowAction
-                title={title}
-                externalIds={externalIds}
-                requestedSeasons={
-                  new Set(data?.itemRequestByExternalIds?.seasons)
-                }
-                seasons={
-                  (
-                    prefetchedSeasons ?? (await fetchItemSeasons(externalId))
-                  )?.map(({ id, number, episodes }) => ({
-                    id,
-                    number,
-                    episodeCount: episodes.length,
-                  })) ?? null
-                }
-              />
-            )}
+          {seasons && canRequestSeasons && (
+            <RequestShowAction
+              title={title}
+              externalIds={externalIds}
+              requestedSeasons={requestedSeasons}
+              seasons={seasons.map(({ id, number, episodes }) => ({
+                id,
+                number,
+                episodeCount: episodes.length,
+              }))}
+            />
+          )}
           {confirmItemActions.map(
             ({ availableAction, target, action, pendingLabel, ...props }) => {
               const targetId = targetIds[target];

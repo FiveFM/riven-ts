@@ -112,6 +112,7 @@ export function createSeasonStateHandlers(
           itemRequestByExternalIds: seasonState && {
             __typename: "ItemRequest",
             id: crypto.randomUUID(),
+            seasons: seasonState.isRequested ? [seasonState.number] : [],
             primaryMediaItem: {
               __typename: "Show",
               id: crypto.randomUUID(),
@@ -187,5 +188,36 @@ export function createSeasonStateHandlers(
         });
       }
     }),
+  ];
+}
+
+/** An existing show request includes this season before the indexer has added a row. */
+export function pendingSeasonHandlers(number: number) {
+  const request = {
+    __typename: "ItemRequest" as const,
+    id: crypto.randomUUID(),
+    seasons: [number],
+  };
+
+  return [
+    api.query(GET_SEASON_STATE, () =>
+      HttpResponse.json({
+        data: {
+          itemRequestByExternalIds: {
+            ...request,
+            primaryMediaItem: {
+              __typename: "Show",
+              id: crypto.randomUUID(),
+              season: null,
+            },
+          },
+        },
+      }),
+    ),
+    api.query(GET_MEDIA_ITEM_ACTIONS, () =>
+      HttpResponse.json({
+        data: { itemRequestByExternalIds: { ...request, mediaItem: null } },
+      }),
+    ),
   ];
 }

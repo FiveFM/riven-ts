@@ -12,7 +12,10 @@ import { EpisodeList } from "./episode-list/episode-list.tsx";
 
 import type { EpisodeListProps } from "./episode-list/episode-list.tsx";
 
-type SeasonEpisodesProps = Omit<EpisodeListProps, "episodeStates">;
+type SeasonEpisodesProps = Omit<
+  EpisodeListProps,
+  "episodeStates" | "seasonRequested"
+>;
 
 function EpisodeListSkeleton({ count }: { count: number }) {
   return (
@@ -45,16 +48,26 @@ function EpisodeListSkeleton({ count }: { count: number }) {
 
 async function SeasonEpisodesLoader(props: SeasonEpisodesProps) {
   // The episodes are cached, so the indexed episodes' states are fetched separately to stay up to date
-  const season = await fetchSeasonState(props.showId, props.seasonNumber);
+  const { season, isRequested } = await fetchSeasonState(
+    props.showId,
+    props.seasonNumber,
+  );
 
   if (!season) {
-    return <EpisodeList {...props} episodeStates={new Map()} />;
+    return (
+      <EpisodeList
+        {...props}
+        seasonRequested={isRequested}
+        episodeStates={new Map()}
+      />
+    );
   }
 
   return (
     <LiveEpisodeList
       {...props}
       seasonId={season.id}
+      seasonRequested={isRequested}
       episodeStates={
         new Map(season.episodes.map((episode) => [episode.number, episode]))
       }

@@ -16,6 +16,7 @@ import {
   showListItemsToTmdbShows,
 } from "../utilities/to-tmdb-show.ts";
 import { TmdbTrendingTimeWindow } from "./enums/trending-time-window.enum.ts";
+import { TmdbDiscoveryInput } from "./inputs/tmdb-discovery.input.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
 
 import type { ProductionCompany } from "@repo/util-plugin-sdk/dto/types/production-company.type";
@@ -75,18 +76,24 @@ export class TmdbResolver {
     timeWindow: TmdbTrendingTimeWindow,
     @Arg("page", () => Int, { defaultValue: 1 })
     page: number,
+    @Arg("filters", () => TmdbDiscoveryInput, { nullable: true })
+    filters: TmdbDiscoveryInput | null | undefined,
     @PluginDataSource(pluginConfig.name, TmdbAPI)
     api: TmdbAPI,
   ): Promise<TmdbIndexerData[]> {
-    const trendingMovies = await api.getTrendingMovies(timeWindow, page);
+    const trendingMovies = await api.getTrendingMovies(
+      timeWindow,
+      page,
+      filters,
+    );
 
-    if (!trendingMovies.results?.length) {
+    if (!filters && !trendingMovies.results?.length) {
       throw new Error("No trending movies found.");
     }
 
     const mappedData = new Map<string, TmdbIndexerData>();
 
-    for (const movie of trendingMovies.results) {
+    for (const movie of trendingMovies.results ?? []) {
       const item = movie.overview ? movieListItemToTmdbMovie(movie) : null;
 
       if (item) {
@@ -103,12 +110,14 @@ export class TmdbResolver {
     timeWindow: TmdbTrendingTimeWindow,
     @Arg("page", () => Int, { defaultValue: 1 })
     page: number,
+    @Arg("filters", () => TmdbDiscoveryInput, { nullable: true })
+    filters: TmdbDiscoveryInput | null | undefined,
     @PluginDataSource(pluginConfig.name, TmdbAPI)
     api: TmdbAPI,
   ): Promise<TmdbIndexerData[]> {
-    const { results } = await api.getTrendingShows(timeWindow, page);
+    const { results } = await api.getTrendingShows(timeWindow, page, filters);
 
-    if (results.length === 0) {
+    if (!filters && results.length === 0) {
       throw new Error("No trending shows found.");
     }
 

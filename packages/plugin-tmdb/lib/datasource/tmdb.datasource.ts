@@ -1,6 +1,7 @@
 import { BaseDataSource } from "@repo/util-plugin-sdk";
 import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 
+import { discoverMovie200Schema } from "../__generated__/zod/discoverMovieSchema.ts";
 import { findById200Schema } from "../__generated__/zod/findByIdSchema.ts";
 import { genreMovieList200Schema } from "../__generated__/zod/genreMovieListSchema.ts";
 import { movieAlternativeTitles200Schema } from "../__generated__/zod/movieAlternativeTitlesSchema.ts";
@@ -23,9 +24,11 @@ import { ShowContentRatings } from "../schemas/show-content-ratings.schema.ts";
 import { ShowDetails } from "../schemas/show-details.schema.ts";
 import { ShowExternalIds } from "../schemas/show-external-ids.schema.ts";
 import { ShowListResponse } from "../schemas/show-list-item.schema.ts";
+import { discoveryParams } from "../utilities/discovery-params.ts";
 
 import type { FindByIdQueryParams } from "../__generated__/types/FindById.ts";
 import type { TrendingMoviesPathParamsSchema } from "../__generated__/zod/trendingMoviesSchema.ts";
+import type { TmdbDiscoveryInput } from "../schema/inputs/tmdb-discovery.input.ts";
 import type { TmdbSettings } from "../tmdb-settings.schema.ts";
 import type { AugmentedRequest } from "@apollo/datasource-rest";
 import type { RateLimiterOptions } from "@repo/util-plugin-sdk";
@@ -259,7 +262,20 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     return movieExternalIds200Schema.parse(response);
   }
 
-  public async getTrendingMovies(timeWindow: TrendingTimeWindow, page: number) {
+  public async getTrendingMovies(
+    timeWindow: TrendingTimeWindow,
+    page: number,
+    filters?: TmdbDiscoveryInput | null,
+  ) {
+    if (filters) {
+      const data = await this.get<unknown>("discover/movie", {
+        params: discoveryParams("movie", page, filters),
+        cacheOptions: listCacheOptions,
+      });
+
+      return discoverMovie200Schema.parse(data);
+    }
+
     const response = await this.get<unknown>(`trending/movie/${timeWindow}`, {
       params: {
         page: page.toString(),
@@ -270,7 +286,20 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     return trendingMovies200Schema.parse(response);
   }
 
-  public async getTrendingShows(timeWindow: TrendingTimeWindow, page: number) {
+  public async getTrendingShows(
+    timeWindow: TrendingTimeWindow,
+    page: number,
+    filters?: TmdbDiscoveryInput | null,
+  ) {
+    if (filters) {
+      const data = await this.get<unknown>("discover/tv", {
+        params: discoveryParams("tv", page, filters),
+        cacheOptions: listCacheOptions,
+      });
+
+      return ShowListResponse.parse(data);
+    }
+
     const response = await this.get<unknown>(`trending/tv/${timeWindow}`, {
       params: {
         page: page.toString(),

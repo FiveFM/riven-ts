@@ -13,6 +13,7 @@ import { ListCarouselSkeleton } from "#components/list-carousel/list-carousel-sk
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { query } from "#lib/graphql/client.ts";
 
+import { isSeasonRequested } from "../../_utilities/is-season-requested.ts";
 import { formatSeasonTitle } from "../../seasons/[seasonNumber]/_utilities/format-season-title.ts";
 import { LiveSeasonCard } from "./_components/season-card/season-card.client.tsx";
 import { SeasonCard } from "./_components/season-card/season-card.tsx";
@@ -32,12 +33,14 @@ interface SeasonCarouselProps {
    * The states of the indexed seasons, keyed by season number.
    */
   seasonStates: Map<number, SeasonState & { id: string }>;
+  request: { seasons: number[] | null } | null | undefined;
 }
 
 function SeasonCarousel({
   showId,
   seasons,
   seasonStates,
+  request,
 }: SeasonCarouselProps) {
   return (
     <Carousel opts={{ dragFree: true, slidesToScroll: "auto" }}>
@@ -61,7 +64,10 @@ function SeasonCarousel({
                   initialSeason={seasonState}
                 />
               ) : (
-                <SeasonCard {...seasonCardProps} />
+                <SeasonCard
+                  {...seasonCardProps}
+                  requestedBeforeIndexing={isSeasonRequested(request, number)}
+                />
               )}
             </CarouselItem>
           );
@@ -103,7 +109,12 @@ async function ItemSeasonsLoader({ id }: ItemSeasonsLoaderProps) {
   );
 
   return (
-    <SeasonCarousel showId={id} seasons={seasons} seasonStates={seasonStates} />
+    <SeasonCarousel
+      showId={id}
+      seasons={seasons}
+      seasonStates={seasonStates}
+      request={data?.itemRequestByExternalIds}
+    />
   );
 }
 

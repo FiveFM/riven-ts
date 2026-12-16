@@ -61,3 +61,7 @@ export const AllStates = meta.story({
     );
   },
 });
+
+export const AwaitingIndex = meta.story({
+  render: () => <StatusBadge isRequested />,
+});

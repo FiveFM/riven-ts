@@ -21,10 +21,10 @@ export async function SeasonStateBadge({
   seasonNumber,
   ...props
 }: SeasonStateBadgeProps) {
-  const season = await fetchSeasonState(showId, seasonNumber);
+  const { season, isRequested } = await fetchSeasonState(showId, seasonNumber);
 
   if (!season) {
-    return <StatusBadge {...props} isRequested={false} />;
+    return <StatusBadge {...props} isRequested={isRequested} />;
   }
 
   return (

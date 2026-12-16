@@ -26,13 +26,19 @@ export interface EpisodeCardProps {
    * The state of the episode's media item, if the episode has been indexed.
    */
   state?: EpisodeState | undefined;
+  seasonRequested: boolean;
 }
 
 /**
  * Episode row with its still, number, title, air date, runtime and overview,
  * linking to the episode's details page.
  */
-export function EpisodeCard({ episode, href, state }: EpisodeCardProps) {
+export function EpisodeCard({
+  episode,
+  href,
+  state,
+  seasonRequested,
+}: EpisodeCardProps) {
   const details = formatEpisodeDetails(episode);
   const stillImage = episode.posterUrl
     ? getOptimizedImageProps(episode.posterUrl, "still")
@@ -84,7 +90,7 @@ export function EpisodeCard({ episode, href, state }: EpisodeCardProps) {
           {state ? (
             <StatusBadge isRequested={state.isRequested} state={state.state} />
           ) : (
-            <StatusBadge isRequested={false} />
+            <StatusBadge isRequested={seasonRequested} />
           )}
         </div>
         {details.length > 0 && (

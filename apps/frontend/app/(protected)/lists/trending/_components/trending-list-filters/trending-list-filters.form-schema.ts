@@ -14,16 +14,25 @@ const FloatRange = z
     message: "Minimum value must be less than or equal to maximum value",
   });
 
-export const TrendingListFiltersFormSchema = z.object({
-  contentRatings: z.partialRecord(MediaItemContentRating, z.boolean()),
-  genres: z.record(z.int(), z.boolean()),
-  language: z.string(),
-  releaseDateFrom: z.iso.date().or(z.literal("")),
-  releaseDateTo: z.iso.date().or(z.literal("")),
-  runtime: IntRange,
-  voteAverage: FloatRange,
-  voteCount: IntRange,
-});
+export const TrendingListFiltersFormSchema = z
+  .object({
+    contentRatings: z.partialRecord(MediaItemContentRating, z.boolean()),
+    genres: z.record(z.int(), z.boolean()),
+    language: z.string(),
+    releaseDateFrom: z.iso.date().or(z.literal("")),
+    releaseDateTo: z.iso.date().or(z.literal("")),
+    runtime: IntRange,
+    voteAverage: FloatRange,
+    voteCount: IntRange,
+  })
+  .refine(
+    ({ releaseDateFrom, releaseDateTo }) =>
+      !releaseDateFrom || !releaseDateTo || releaseDateFrom <= releaseDateTo,
+    {
+      path: ["releaseDateTo"],
+      message: "The end date must follow the start date.",
+    },
+  );
 
 export type TrendingListFiltersFormValues = z.infer<
   typeof TrendingListFiltersFormSchema

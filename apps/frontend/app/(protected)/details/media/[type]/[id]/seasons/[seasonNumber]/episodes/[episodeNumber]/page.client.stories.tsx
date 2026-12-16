@@ -4,7 +4,10 @@ import { expect, waitFor } from "storybook/test";
 import preview from "#.storybook/preview.tsx";
 import { GET_ITEM_SEASONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-seasons/_queries/get-item-seasons.query.ts";
 import { api } from "#mocks/graphql.ts";
-import { createSeasonStateHandlers } from "#mocks/handlers/season-state.handler.ts";
+import {
+  createSeasonStateHandlers,
+  pendingSeasonHandlers,
+} from "#mocks/handlers/season-state.handler.ts";
 
 import { cast, season, show } from "../../season.fixtures.ts";
 import { GET_EPISODE_CAST } from "./_queries/get-episode-cast.query.ts";
@@ -197,5 +200,23 @@ StateChanged.test(
         canvas.getByRole("status", { name: /completed/iu }),
       ).toBeInTheDocument();
     });
+  },
+);
+
+export const AwaitingIndex = meta.story({
+  beforeEach({ msw }) {
+    msw.use(...pendingSeasonHandlers(season.number));
+  },
+});
+
+AwaitingIndex.test(
+  "Shows that an unindexed episode belongs to a requested season",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByLabelText(/^requested$/iu),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("button", { name: /^request( more)?$/iu }),
+    ).not.toBeInTheDocument();
   },
 );

@@ -2,6 +2,7 @@ import { io } from "next/cache";
 
 import { query } from "#lib/graphql/client.ts";
 
+import { isSeasonRequested } from "../../../_utilities/is-season-requested.ts";
 import { GET_SEASON_STATE } from "../_queries/get-season-state.query.ts";
 
 /**
@@ -9,7 +10,7 @@ import { GET_SEASON_STATE } from "../_queries/get-season-state.query.ts";
  *
  * @param tvdbId The TVDB ID of the show
  * @param seasonNumber The season number (0 for specials)
- * @returns The season's media item, or `null` if the season hasn't been indexed
+ * @returns The indexed season and whether the season has been requested
  */
 export async function fetchSeasonState(tvdbId: string, seasonNumber: number) {
   await io();
@@ -23,11 +24,13 @@ export async function fetchSeasonState(tvdbId: string, seasonNumber: number) {
     throw error;
   }
 
-  const show = data?.itemRequestByExternalIds?.primaryMediaItem;
+  const request = data?.itemRequestByExternalIds;
+  const show = request?.primaryMediaItem;
+  const season = show?.__typename === "Show" ? show.season : null;
 
-  if (show?.__typename !== "Show") {
-    return null;
-  }
-
-  return show.season;
+  return {
+    season,
+    isRequested:
+      season?.isRequested ?? isSeasonRequested(request, seasonNumber),
+  };
 }

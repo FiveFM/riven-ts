@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { ItemActionToolbar } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/item-action-toolbar.tsx";
+import { ItemMediaStateBadge } from "#app/(protected)/details/media/[type]/[id]/_components/item-media-state-badge.tsx";
+import { SeasonStateBadge } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/_components/season-state-badge.tsx";
 import { Button } from "#components/_ui/button.tsx";
 import { Input } from "#components/_ui/input.tsx";
+import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemGrid } from "#components/item-grid/item-grid.tsx";
 import { PosterCarousel } from "#components/list-carousel/list-carousel.tsx";
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
@@ -150,21 +155,57 @@ export function AnimeLinks({
     );
   }
 
+  const season =
+    mapping.type === "show" && mapping.seasons.length === 1
+      ? mapping.seasons[0]
+      : undefined;
+
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button asChild>
+      <div className="flex flex-wrap items-center gap-3">
+        <ErrorFallback message="Unable to load request status.">
+          <Suspense fallback={null}>
+            {season ? (
+              <SeasonStateBadge
+                showId={mapping.id}
+                seasonNumber={season.number}
+                large
+              />
+            ) : (
+              <ItemMediaStateBadge
+                externalId={mapping.id}
+                mediaType={mapping.type}
+              />
+            )}
+          </Suspense>
+        </ErrorFallback>
+        <ErrorFallback message="Unable to load request options.">
+          <Suspense fallback={<span>Checking request options…</span>}>
+            <ItemActionToolbar
+              externalId={mapping.id}
+              mediaType={mapping.type}
+              title={title}
+              requestsOnly
+            />
+          </Suspense>
+        </ErrorFallback>
         <Link
           prefetch={false}
+          className="
+            inline-flex min-h-10 items-center text-sm underline
+            underline-offset-4
+          "
           href={`/details/media/${mapping.type}/${mapping.id}`}
         >
-          Open {mapping.type} in Riven
+          {mapping.type === "show" ? "Series details" : "Movie details"}
         </Link>
-      </Button>
+      </div>
       {mapping.type === "show" && (
         <>
           {mapping.seasons.length === 0 ? (
             <p>
-              Season mapping is unavailable. Check the show before requesting.
+              Season mapping is unavailable. Choose seasons by their Riven
+              numbers.
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -199,10 +240,12 @@ export function AnimeLinks({
 
 export function AnimeDetails({
   item,
+  seasons,
   children,
 }: {
   item: NonNullable<Awaited<ReturnType<typeof fetchAnime>>>;
   children: React.ReactNode;
+  seasons?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-8 pb-24">
@@ -274,6 +317,7 @@ export function AnimeDetails({
           </a>
         </div>
       </div>
+      {seasons}
       {item.related.length > 0 && (
         <section className="mx-6">
           <SectionHeading title="Prequels & sequels" />

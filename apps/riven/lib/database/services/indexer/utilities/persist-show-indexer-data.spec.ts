@@ -749,6 +749,50 @@ it("treats a request for every regular season as a full request", async ({
   ).resolves.toMatchObject({ isPartialRequest: false, seasons: null });
 });
 
+it.for([
+  { seasons: [1, 3] },
+  { seasons: [1, 2, 3] },
+  { seasons: [0, 2] },
+  { seasons: [0, 1, 2] },
+])(
+  "preserves explicit seasons $seasons across reindexing",
+  async (
+    { seasons },
+    {
+      indexedShow,
+      indexedSeason,
+      em,
+      factories: { showItemRequestFactory },
+      services: { indexerService },
+    },
+  ) => {
+    const itemRequest = await showItemRequestFactory.createOne({
+      state: "requested",
+      seasons,
+    });
+    const { item } = await indexerService.indexItem(
+      indexedShow(itemRequest.id),
+    );
+
+    await expect(
+      em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+    ).resolves.toMatchObject({ isPartialRequest: true, seasons });
+
+    const updated = indexedShow(itemRequest.id);
+
+    updated.seasons[3] = indexedSeason(3);
+
+    await indexerService.indexItem(updated);
+
+    await expect(getRequestedSeasons(em, item.id)).resolves.toStrictEqual({
+      0: seasons.includes(0),
+      1: seasons.includes(1),
+      2: seasons.includes(2),
+      3: seasons.includes(3),
+    });
+  },
+);
+
 it("rejects a show request without a TVDB ID", async ({
   indexedShow,
   factories: { showItemRequestFactory },

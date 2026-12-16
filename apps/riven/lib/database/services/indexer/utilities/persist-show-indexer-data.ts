@@ -250,11 +250,17 @@ export async function persistShowIndexerData(
 
     await validateOrReject(show);
 
-    const isPartialRequest = itemRequest.seasons
-      ? itemRequest.seasons.length > 0 &&
-        itemRequest.seasons.length <
-          show.seasons.filter((season) => !season.isSpecial).length
-      : false;
+    // A null filter requests every regular season. Only that exact selection
+    // can be collapsed without losing specials or seasons still to be indexed.
+    const regularSeasons = new Set(
+      show.seasons
+        .filter((season) => !season.isSpecial)
+        .map(({ number }) => number),
+    );
+    const requestedSeasons = new Set(itemRequest.seasons);
+    const isPartialRequest =
+      requestedSeasons.size > 0 &&
+      requestedSeasons.symmetricDifference(regularSeasons).size > 0;
 
     em.assign(itemRequest, {
       isPartialRequest,

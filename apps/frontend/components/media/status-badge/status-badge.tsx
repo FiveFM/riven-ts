@@ -14,16 +14,10 @@ export type StatusBadgeProps = Pick<
   "className"
 > & {
   large?: boolean;
-} & (
-    | {
-        isRequested: boolean;
-        state: MediaItemState;
-      }
-    | {
-        isRequested: false;
-        state?: never;
-      }
-  );
+  isRequested: boolean;
+  /** A request may precede the indexed media item and its state. */
+  state?: MediaItemState;
+};
 
 /**
  * Badge showing a media item's state, or "Unrequested" if it hasn't been
@@ -36,7 +30,7 @@ export function StatusBadge({
   className,
 }: StatusBadgeProps) {
   const sizeClasses = large ? "px-2.5 py-1 text-xs" : "px-2 py-0.5 text-xs";
-  const label = isRequested ? startCase(state) : "Unrequested";
+  const label = isRequested ? startCase(state ?? "requested") : "Unrequested";
   const isLiveContent = useLiveContent();
 
   return (

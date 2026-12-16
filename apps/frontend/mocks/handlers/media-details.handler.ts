@@ -239,6 +239,9 @@ export const mockRequestedShow = ({
   const itemRequestId = crypto.randomUUID();
   const primaryMediaItemId = mediaItem.id;
   const itemState = mockItemState("Show", mediaItem);
+  const requestedSeasons = seasons.flatMap((season, index) =>
+    season?.isRequested ? [index + 1] : [],
+  );
 
   return {
     itemRequestId,
@@ -256,15 +259,14 @@ export const mockRequestedShow = ({
                 id: primaryMediaItemId,
                 availableActions,
               },
-              seasons: seasons.flatMap((season, index) =>
-                season?.isRequested ? [index + 1] : [],
-              ),
+              seasons: requestedSeasons,
             },
           },
         }),
       ),
       mockItemSeasonStates({
         __typename: "ItemRequest",
+        seasons: requestedSeasons,
         id: itemRequestId,
         primaryMediaItem: {
           __typename: "Show",

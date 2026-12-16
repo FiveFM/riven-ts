@@ -1,4 +1,5 @@
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
+import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import { preview } from "#.storybook/preview.tsx";
 import { TrendingListFilters } from "#app/(protected)/lists/trending/_components/trending-list-filters/trending-list-filters.tsx";
@@ -153,3 +154,59 @@ export const ShowFilters = Default.extend({
     mediaType: "show",
   },
 });
+
+export const Mobile = Default.extend({
+  parameters: { viewport: { options: INITIAL_VIEWPORTS } },
+  globals: { viewport: { value: "iphone5", isRotated: false } },
+});
+
+Mobile.test(
+  "Keeps Apply reachable and restores selected filters when reopened",
+  async ({ args, canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const toggle = canvas.getByRole("button", { name: /filters/iu });
+
+    await userEvent.click(toggle);
+
+    const dialog = within(
+      await body.findByRole("dialog", { name: /filters/iu }),
+    );
+
+    await userEvent.click(dialog.getByRole("checkbox", { name: /action/iu }));
+
+    const apply = dialog.getByRole("button", { name: /apply/iu });
+
+    await waitFor(async () => {
+      const { left, right, top, bottom } = apply.getBoundingClientRect();
+
+      await expect(left).toBeGreaterThanOrEqual(0);
+      await expect(right).toBeLessThanOrEqual(window.innerWidth);
+      await expect(top).toBeGreaterThanOrEqual(0);
+      await expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+      await expect(
+        canvasElement.ownerDocument.elementFromPoint(
+          (left + right) / 2,
+          (top + bottom) / 2,
+        ),
+      ).toBe(apply);
+    });
+    await userEvent.click(apply);
+    await waitFor(async () => {
+      await expect(args.onApply).toHaveBeenCalledOnce();
+      await expect(mocked(args.onApply).mock.calls[0]?.[0]).toMatchObject({
+        genres: { "28": true },
+      });
+    });
+    await userEvent.click(toggle);
+
+    const reopened = within(
+      await body.findByRole("dialog", { name: /filters/iu }),
+    );
+
+    await expect(
+      reopened.getByRole("checkbox", { name: /action/iu }),
+    ).toBeChecked();
+    await userEvent.click(reopened.getByRole("button", { name: /^clear$/iu }));
+    await expect(args.onClear).toHaveBeenCalledOnce();
+  },
+);

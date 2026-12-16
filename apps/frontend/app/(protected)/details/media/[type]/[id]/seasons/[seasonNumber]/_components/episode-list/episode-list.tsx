@@ -8,6 +8,7 @@ import type {
 export interface EpisodeListProps {
   showId: string;
   seasonNumber: number;
+  seasonRequested: boolean;
   episodes: (EpisodeCardProps["episode"] & { id: string })[];
   /**
    * The states of the indexed episodes, keyed by episode number.
@@ -21,6 +22,7 @@ export interface EpisodeListProps {
 export function EpisodeList({
   showId,
   seasonNumber,
+  seasonRequested,
   episodes,
   episodeStates,
 }: EpisodeListProps) {
@@ -36,6 +38,7 @@ export function EpisodeList({
             episode={episode}
             href={`/details/media/show/${showId}/seasons/${seasonNumber.toString()}/episodes/${episode.number.toString()}`}
             state={episodeStates.get(episode.number)}
+            seasonRequested={seasonRequested}
           />
         </li>
       ))}

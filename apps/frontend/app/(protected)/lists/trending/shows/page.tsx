@@ -5,23 +5,31 @@ import { query } from "#lib/graphql/service-client.ts";
 
 import { GET_FILTERED_TMDB_TRENDING_SHOWS } from "./_queries/get-tmdb-trending-shows.query";
 
-async function fetchCachedTrendingShowsPage(page: number) {
+import type { TmdbDiscoveryInput } from "#app/_types/__generated__/graphql.ts";
+
+async function fetchCachedTrendingShowsPage(
+  page: number,
+  filters?: TmdbDiscoveryInput,
+) {
   "use cache";
 
   cacheLife("hours");
 
   const { data } = await query({
     query: GET_FILTERED_TMDB_TRENDING_SHOWS,
-    variables: { page },
+    variables: { page, ...(filters && { filters }) },
   });
 
   return data?.tmdbTrendingShows ?? [];
 }
 
-async function fetchTrendingShowsPage(page: number) {
+async function fetchTrendingShowsPage(
+  page: number,
+  filters?: TmdbDiscoveryInput,
+) {
   "use server";
 
-  const items = await fetchCachedTrendingShowsPage(page);
+  const items = await fetchCachedTrendingShowsPage(page, filters);
 
   return new Map(items.map((item) => [item.id, item]));
 }

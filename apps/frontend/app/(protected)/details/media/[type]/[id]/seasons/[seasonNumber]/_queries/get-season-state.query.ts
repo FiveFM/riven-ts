@@ -13,6 +13,7 @@ export const GET_SEASON_STATE: TypedDocumentNode<
   query GetSeasonState($tvdbId: String!, $number: Int!) {
     itemRequestByExternalIds(tvdbId: $tvdbId) {
       id
+      seasons
       primaryMediaItem {
         ... on Show {
           id

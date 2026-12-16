@@ -23,13 +23,13 @@ export async function EpisodeStateBadge({
   episodeNumber,
   ...props
 }: EpisodeStateBadgeProps) {
-  const season = await fetchSeasonState(showId, seasonNumber);
+  const { season, isRequested } = await fetchSeasonState(showId, seasonNumber);
   const episode = season?.episodes.find(
     ({ number }) => number === episodeNumber,
   );
 
   if (!episode) {
-    return <StatusBadge {...props} isRequested={false} />;
+    return <StatusBadge {...props} isRequested={isRequested} />;
   }
 
   return (

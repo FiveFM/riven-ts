@@ -27,12 +27,12 @@ export interface SeasonCardProps {
    * The state of the season's media item, if the season has been indexed.
    */
   season?: SeasonState | undefined;
+  requestedBeforeIndexing?: boolean;
 }
 
 /**
  * Season poster, optionally linking to the season's page, with its state
- * badge and completed episode progress, or an "Unrequested" badge if the
- * season hasn't been indexed.
+ * badge and completed episode progress. Before indexing, show the request itself.
  */
 export function SeasonCard({
   title,
@@ -40,6 +40,7 @@ export function SeasonCard({
   episodeCount,
   href,
   season,
+  requestedBeforeIndexing = false,
 }: SeasonCardProps) {
   const progressId = useId();
 
@@ -56,7 +57,7 @@ export function SeasonCard({
         season ? (
           <StatusBadge isRequested={season.isRequested} state={season.state} />
         ) : (
-          <StatusBadge isRequested={false} />
+          <StatusBadge isRequested={requestedBeforeIndexing} />
         )
       }
     />

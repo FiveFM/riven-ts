@@ -254,3 +254,51 @@ it("rejects an invalid time window", async ({ gqlContext, gqlServer }) => {
     "BAD_USER_INPUT",
   );
 });
+
+it("discovers matching movies with filters, sort and pagination", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  let params: Record<string, string> = {};
+
+  server.use(
+    http.get("**/discover/movie", ({ request }) => {
+      params = Object.fromEntries(new URL(request.url).searchParams);
+
+      return HttpResponse.json({
+        results: [{ id: 42, title: "Filtered movie", overview: "Overview" }],
+      });
+    }),
+  );
+
+  const { body } = await gqlServer.executeOperation(
+    {
+      query: `query { tmdbTrendingMovies(timeWindow: day, page: 2, filters:{
+      sortBy:"vote_average.desc", genres:[16,28], language:"ja",
+      contentRatings:["pg-13"], releaseDateFrom:"2022-01-01",
+      runtime:[90,400],voteAverage:[6.5,10],voteCount:[0,1000]
+    }) { id title } }`,
+    },
+    { contextValue: gqlContext },
+  );
+
+  assert.ok(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data?.["tmdbTrendingMovies"]).toMatchObject([
+    { id: "42", title: "Filtered movie" },
+  ]);
+  expect(params).toStrictEqual({
+    page: "2",
+    sort_by: "vote_average.desc",
+    with_genres: "16|28",
+    include_adult: "false",
+    with_original_language: "ja",
+    region: "US",
+    certification_country: "US",
+    certification: "PG-13",
+    "primary_release_date.gte": "2022-01-01",
+    "with_runtime.gte": "90",
+    "vote_average.gte": "6.5",
+  });
+});

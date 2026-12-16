@@ -10,8 +10,11 @@ export const GET_FILTERED_TMDB_TRENDING_MOVIES: TypedDocumentNode<
   GetFilteredTmdbTrendingMoviesQuery,
   GetFilteredTmdbTrendingMoviesQueryVariables
 > = gql`
-  query GetFilteredTmdbTrendingMovies($page: Int!) {
-    tmdbTrendingMovies(timeWindow: day, page: $page) {
+  query GetFilteredTmdbTrendingMovies(
+    $page: Int!
+    $filters: TmdbDiscoveryInput
+  ) {
+    tmdbTrendingMovies(timeWindow: day, page: $page, filters: $filters) {
       id
       title
       overview

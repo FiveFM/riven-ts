@@ -110,6 +110,36 @@ it("requests indexing from each subscribed plugin and waits for the results", as
   expect(job.data.step).toBe("process");
 });
 
+it("indexes immediately when the children have already finished before the wait", async ({
+  indexedMovieData,
+  createProcessorJob,
+  processJob,
+  spyOnAddBulk,
+  mockFlowProcessorContext,
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    imdbId: "tt0133093",
+    state: "requested",
+  });
+  const job = await createProcessorJob(
+    { itemRequestId: itemRequest.id, step: "request" },
+    [indexedMovieData(itemRequest.id, "tt0133093")],
+  );
+
+  spyOnAddBulk().mockResolvedValue([]);
+  vi.spyOn(job, "moveToWaitingChildren").mockResolvedValue(false);
+  createQueue("process-media-item");
+
+  await expect(processJob(job)).resolves.toBeUndefined();
+
+  expect(mockFlowProcessorContext.sendEvent).toHaveBeenCalledExactlyOnceWith({
+    type: "riven.media-item.index.success",
+    item: expect.any(Movie),
+    meta: { type: "movie", isReindex: false },
+  });
+});
+
 it("marks the request as failed and retries in a day when no indexer returns a result", async ({
   em,
   createProcessorJob,

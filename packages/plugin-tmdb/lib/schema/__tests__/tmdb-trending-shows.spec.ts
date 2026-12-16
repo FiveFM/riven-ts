@@ -207,3 +207,46 @@ it("returns an error if no trending shows are found", async ({
     "No trending shows found.",
   );
 });
+
+it("uses premiere dates for TV discovery and accepts empty result pages", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  let params: Record<string, string> = {};
+
+  server.use(
+    http.get("**/discover/tv", ({ request }) => {
+      params = Object.fromEntries(new URL(request.url).searchParams);
+
+      return HttpResponse.json({
+        page: 1,
+        total_pages: 0,
+        total_results: 0,
+        results: [],
+      });
+    }),
+  );
+
+  const { body } = await gqlServer.executeOperation(
+    {
+      query: `query { tmdbTrendingShows(timeWindow: day, filters:{
+      sortBy:"primary_release_date.desc", releaseDateTo:"2023-12-31",voteCount:[100,500],runtime:[0,60]
+    }) { id } }`,
+    },
+    { contextValue: gqlContext },
+  );
+
+  assert.ok(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data?.["tmdbTrendingShows"]).toStrictEqual([]);
+  expect(params).toStrictEqual({
+    page: "1",
+    sort_by: "first_air_date.desc",
+    include_adult: "false",
+    "first_air_date.lte": "2023-12-31",
+    "vote_count.gte": "100",
+    "vote_count.lte": "500",
+    "with_runtime.lte": "60",
+  });
+});
