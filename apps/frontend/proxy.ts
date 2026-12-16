@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { GET_INSTANCE_SETUP_REQUIRED } from "#app/_queries/get-instance-setup-required.query.ts";
 import { privateEnvironment } from "#environment/private-environment.schema.ts";
-import { getCachedServerSession } from "#lib/auth/server-session.ts";
+import { getServerSession } from "#lib/auth/server-session.ts";
 import { getClient } from "#lib/graphql/client.ts";
 
 import type { AppRoutes, RedirectRoutes } from "./.next/types/routes";
@@ -33,7 +33,7 @@ async function isInstanceSetupRequired(pathname: string): Promise<boolean> {
 
   const setupRequired = Boolean(data?.instanceStatus.setupRequired);
 
-  if (canUseCache && !setupRequired) {
+  if (canUseCache && data?.instanceStatus.setupRequired === false) {
     setupNotRequiredUntil = performance.now() + SETUP_COMPLETE_CACHE_TTL_MS;
   } else if (setupRequired) {
     setupNotRequiredUntil = 0;
@@ -52,10 +52,12 @@ export async function proxy(request: NextRequest) {
       privateEnvironment.BACKEND_URL,
     );
 
+    rewriteUrl.search = request.nextUrl.search;
+
     return NextResponse.rewrite(rewriteUrl);
   }
 
-  const session = await getCachedServerSession(request.headers.get("cookie"));
+  const session = await getServerSession();
 
   if (!session && request.nextUrl.pathname !== paths.login) {
     return NextResponse.redirect(new URL(paths.login, request.url));
@@ -85,6 +87,6 @@ export async function proxy(request: NextRequest) {
 export const config: ProxyConfig = {
   matcher: [
     // Skip Next.js internals and static public assets (including `mockServiceWorker.js`)
-    "/((?!_next/static|_next/image|rating-logos/|favicon.ico|sitemap.xml|robots.txt|mockServiceWorker.js|.*(?:[.]svg|[.]png|[.]jpg|[.]jpeg|[.]webp|[.]avif|[.]gif|[.]ico|[.]woff2?)$).*)",
+    "/((?!_next/static|_next/image|rating-logos/|(?:file|globe|next|vercel|window)[.]svg$|favicon[.]ico$|sitemap[.]xml$|robots[.]txt$|mockServiceWorker[.]js$).*)",
   ],
 };

@@ -139,7 +139,7 @@ export const authConfig = {
   session: {
     cookieCache: {
       enabled: true,
-      maxAge: Duration.fromObject({ minutes: 5 }).as("seconds"),
+      maxAge: Duration.fromObject({ minutes: 1 }).as("seconds"),
     },
   },
 } satisfies BetterAuthOptions;

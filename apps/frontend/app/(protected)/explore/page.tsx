@@ -8,8 +8,6 @@ import { GET_SEARCH_RESULTS } from "./_queries/get-search-results.query";
 async function fetchCachedSearchResults(searchQuery: string, page: number) {
   "use cache";
 
-  cacheLife("minutes");
-
   const { data } = await query({
     query: GET_SEARCH_RESULTS,
     variables: {
@@ -20,6 +18,12 @@ async function fetchCachedSearchResults(searchQuery: string, page: number) {
 
   if (!data) {
     throw new Error("Failed to load search results");
+  }
+
+  if (data.search.errors.length > 0) {
+    cacheLife("seconds");
+  } else {
+    cacheLife("minutes");
   }
 
   return data.search;

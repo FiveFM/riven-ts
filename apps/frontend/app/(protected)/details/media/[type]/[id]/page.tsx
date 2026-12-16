@@ -14,9 +14,7 @@ import { MediaDetailsPage as MediaDetailsPageClient } from "./page.client.tsx";
 async function fetchMediaItemMetadata(id: string, type: TopLevelMediaItemType) {
   "use cache";
 
-  cacheLife("days");
-
-  const { data } = await query({
+  const { data, error } = await query({
     query: GET_MEDIA_ITEM_METADATA,
     errorPolicy: "all",
     variables: {
@@ -24,6 +22,13 @@ async function fetchMediaItemMetadata(id: string, type: TopLevelMediaItemType) {
       type,
     },
   });
+
+  // A transient upstream failure should not become a day-long missing title.
+  if (error || !data?.tmdbItem) {
+    cacheLife("seconds");
+  } else {
+    cacheLife("days");
+  }
 
   return data?.tmdbItem ?? null;
 }
