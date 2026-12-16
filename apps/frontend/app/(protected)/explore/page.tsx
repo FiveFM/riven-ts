@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import Link from "next/link";
 
 import { query } from "#lib/graphql/service-client.ts";
 
@@ -62,9 +63,14 @@ export default async function ExplorePage({
 
   if (!searchQuery) {
     return (
-      <p className="col-span-full text-muted-foreground">
-        Enter a search term to find movies and shows.
-      </p>
+      <>
+        <p className="col-span-full text-muted-foreground">
+          Enter a search term to find movies and shows.
+        </p>
+        <Link className="col-span-full w-fit underline" href="/anime">
+          Browse anime
+        </Link>
+      </>
     );
   }
 
@@ -76,6 +82,13 @@ export default async function ExplorePage({
 
   return (
     <>
+      <Link
+        prefetch={false}
+        className="col-span-full w-fit text-sm underline underline-offset-4"
+        href={`/anime?q=${encodeURIComponent(searchQuery)}`}
+      >
+        Search AniList
+      </Link>
       {errors.length > 0 && (
         <p className="col-span-full text-sm text-muted-foreground">
           Some sources could not be searched:{" "}

@@ -10,15 +10,15 @@ import {
 } from "#components/_ui/carousel.tsx";
 import { ListItem } from "#components/list-item/list-item.tsx";
 
-import type { ComponentProps } from "react";
+import type { ReactElement, ComponentProps } from "react";
 
-interface ListCarouselProps {
-  items: ComponentProps<typeof ListItem>["mediaItem"][];
-  ignoreAnimation?: boolean;
-}
-
-/** Horizontally scrollable carousel of `ListItem` posters. */
-export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
+export function PosterCarousel({
+  children,
+  ignoreAnimation,
+}: {
+  children: ReactElement[];
+  ignoreAnimation?: boolean | undefined;
+}) {
   return (
     <Carousel
       opts={{
@@ -28,25 +28,45 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
       className="mt-0"
     >
       <CarouselContent className="-ml-3">
-        {items.map((item) => (
+        {children.map((child) => (
           <CarouselItem
-            key={item.id}
+            key={child.key}
             className={cn("basis-auto pl-3", !ignoreAnimation && fly)}
           >
-            <ListItem
-              mediaItem={item}
+            <div
               className="
                 w-36
                 md:w-44
                 lg:w-48
               "
-              href={`/details/media/${item.type}/${item.id}`}
-            />
+            >
+              {child}
+            </div>
           </CarouselItem>
         ))}
       </CarouselContent>
       <CarouselPrevious className="max-md:-left-9" type="button" />
       <CarouselNext className="max-md:-right-9" type="button" />
     </Carousel>
+  );
+}
+
+interface ListCarouselProps {
+  items: ComponentProps<typeof ListItem>["mediaItem"][];
+  ignoreAnimation?: boolean;
+}
+
+/** Horizontally scrollable carousel of `ListItem` posters. */
+export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
+  return (
+    <PosterCarousel ignoreAnimation={ignoreAnimation}>
+      {items.map((item) => (
+        <ListItem
+          key={item.id}
+          mediaItem={item}
+          href={`/details/media/${item.type}/${item.id}`}
+        />
+      ))}
+    </PosterCarousel>
   );
 }

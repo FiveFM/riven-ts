@@ -91,12 +91,17 @@ export const Default = meta.story();
 
 Default.test("Shows the search results", async ({ canvas }) => {
   await expect(
+    await canvas.findByRole("link", { name: "Search AniList" }),
+  ).toHaveAttribute("href", "/anime?q=matrix");
+  await expect(
     await canvas.findByRole("link", { name: /matrix Result 1\b/iu }),
   ).toHaveAttribute("href", "/details/media/movie/1");
   await expect(
     canvas.getByRole("link", { name: /matrix Result 2\b/iu }),
   ).toHaveAttribute("href", "/details/media/show/2");
-  await expect(canvas.getAllByRole("link")).toHaveLength(pageSize);
+  await expect(
+    canvas.getAllByRole("link", { name: /matrix result/iu }),
+  ).toHaveLength(pageSize);
   await expect(
     canvas.queryByText(/Some sources could not be searched/u),
   ).not.toBeInTheDocument();
@@ -112,7 +117,9 @@ Default.test(
     await expect(
       await canvas.findByRole("link", { name: /matrix Result 21\b/iu }),
     ).toBeInTheDocument();
-    await expect(canvas.getAllByRole("link")).toHaveLength(pageSize * 2);
+    await expect(
+      canvas.getAllByRole("link", { name: /matrix result/iu }),
+    ).toHaveLength(pageSize * 2);
 
     await userEvent.click(canvas.getByRole("button", { name: /load more/iu }));
 
@@ -121,7 +128,9 @@ Default.test(
         canvas.queryByRole("button", { name: /load more|loading/iu }),
       ).not.toBeInTheDocument();
     });
-    await expect(canvas.getAllByRole("link")).toHaveLength(pageSize * 2);
+    await expect(
+      canvas.getAllByRole("link", { name: /matrix result/iu }),
+    ).toHaveLength(pageSize * 2);
   },
 );
 
@@ -161,7 +170,9 @@ WithPluginErrors.test(
       await expect(message).toBeVisible();
     });
 
-    await expect(canvas.getAllByRole("link")).toHaveLength(pageSize);
+    await expect(
+      canvas.getAllByRole("link", { name: /matrix result/iu }),
+    ).toHaveLength(pageSize);
   },
 );
 

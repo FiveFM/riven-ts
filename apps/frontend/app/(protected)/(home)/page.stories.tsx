@@ -1,8 +1,9 @@
-import { expect, within } from "storybook/test";
+import { expect, within, mocked } from "storybook/test";
 import { INITIAL_VIEWPORTS } from "storybook/viewport";
 
 import { preview } from "#.storybook/preview.tsx";
 import HomePage from "#app/(protected)/(home)/page.tsx";
+import { browseAnime } from "#lib/anime/catalog.ts";
 import {
   createRecentlyAddedHandler,
   createTmdbNowPlayingHandler,
@@ -20,6 +21,19 @@ const meta = preview.meta({
 
 export const Default = meta.story({
   beforeEach({ msw }) {
+    mocked(browseAnime).mockResolvedValue({
+      pageInfo: { hasNextPage: true },
+      media: [
+        {
+          id: 20_464,
+          title: "Haikyu!!",
+          format: "TV",
+          names: [],
+          image: null,
+          year: 2014,
+        },
+      ],
+    });
     msw.use(
       createTmdbNowPlayingHandler(),
       createTmdbTrendingMoviesHandler(),
@@ -146,4 +160,10 @@ export const WithRecentlyAdded = Default.extend({
 export const Mobile = Default.extend({
   parameters: { viewport: { options: INITIAL_VIEWPORTS } },
   globals: { viewport: { value: "iphone5", isRotated: false } },
+});
+
+Default.test("Links the anime carousel to discovery", async ({ canvas }) => {
+  await expect(
+    await canvas.findByRole("link", { name: /Haikyu!!/u }, { timeout: 5000 }),
+  ).toHaveAttribute("href", "/anime/20464");
 });

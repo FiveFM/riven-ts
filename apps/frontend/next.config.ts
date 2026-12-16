@@ -50,6 +50,7 @@ export default {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     imageSizes: [64, 128, 256, 384],
     remotePatterns: [
+      new URL("https://s4.anilist.co/file/anilistcdn/media/anime/cover/**"),
       new URL("https://images.pexels.com/photos/**"),
       new URL("https://image.tmdb.org/t/p/**"),
       new URL("https://artworks.thetvdb.com/**"),

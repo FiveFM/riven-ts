@@ -46,6 +46,7 @@ import type { SnapshotParameters } from "./test-utils/visual-testing.ts";
 sb.mock(import("../lib/graphql/client.ts"));
 sb.mock(import("../lib/graphql/service-client.ts"));
 sb.mock(import("../lib/enabled-features.ts"));
+sb.mock(import("../lib/anime/catalog.ts"));
 
 sb.mock(import("next/cache"));
 
