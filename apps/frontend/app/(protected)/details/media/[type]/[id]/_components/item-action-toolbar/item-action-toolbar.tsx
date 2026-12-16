@@ -50,15 +50,20 @@ export async function ItemActionToolbar({
   const externalIds =
     mediaType === "movie" ? { tmdbId: externalId } : { tvdbId: externalId };
 
-  const { data } = await query({
-    query: GET_MEDIA_ITEM_ACTIONS,
-    variables: {
-      type: mediaType,
-      ...(episodeNumber === undefined ? {} : { episodeNumber }),
-      ...(seasonNumber === undefined ? {} : { seasonNumber }),
-      ...externalIds,
-    },
-  });
+  const [{ data }, prefetchedSeasons] = await Promise.all([
+    query({
+      query: GET_MEDIA_ITEM_ACTIONS,
+      variables: {
+        type: mediaType,
+        ...(episodeNumber === undefined ? {} : { episodeNumber }),
+        ...(seasonNumber === undefined ? {} : { seasonNumber }),
+        ...externalIds,
+      },
+    }),
+    mediaType === "show"
+      ? fetchItemSeasons(externalId).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const availableActions = new Set<MediaItemAction>(
     data?.itemRequestByExternalIds?.mediaItem?.availableActions ?? [
@@ -75,12 +80,7 @@ export async function ItemActionToolbar({
     <>
       <RefreshOnItemRequestChange externalIds={externalIds} />
       {availableActions.size > 0 && (
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2 delay-150 animation-duration-400",
-            fly,
-          )}
-        >
+        <div className={cn("flex flex-wrap items-center gap-2", fly)}>
           {availableActions.has("request_single") && mediaType === "movie" && (
             <RequestMovieAction title={title} externalIds={externalIds} />
           )}
@@ -93,7 +93,9 @@ export async function ItemActionToolbar({
                 requestedSeasons={
                   new Set(data?.itemRequestByExternalIds?.seasons)
                 }
-                seasons={await fetchItemSeasons(externalId)}
+                seasons={
+                  prefetchedSeasons ?? (await fetchItemSeasons(externalId))
+                }
               />
             )}
           {confirmItemActions.map(

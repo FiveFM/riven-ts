@@ -20,3 +20,10 @@ it("leaves the mock service worker's script alone", () => {
     unstable_doesMiddlewareMatch({ config, url: "/mockServiceWorker.js" }),
   ).toBe(false);
 });
+
+it.for(["/rating-logos/imdb.svg", "/globe.svg", "/favicon.ico"])(
+  "skips middleware on static asset %s",
+  (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+  },
+);

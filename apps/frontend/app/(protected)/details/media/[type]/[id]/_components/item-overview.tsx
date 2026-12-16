@@ -1,8 +1,9 @@
 import { cn } from "cn";
 import { startCase } from "es-toolkit";
-import React from "react";
+import React, { Suspense } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
+import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemStateBadge } from "#components/item-state-badge/item-state-badge.tsx";
 import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
@@ -14,14 +15,16 @@ import type {
   IndexerData,
   MediaItem,
 } from "#app/_types/__generated__/graphql.ts";
+import type { ReactNode } from "react";
 
 interface ItemOverviewProps {
   data: Omit<IndexerData, "mediaItem"> & {
     mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
   };
+  stateBadge?: ReactNode;
 }
 
-export function ItemOverview({ data }: ItemOverviewProps) {
+export function ItemOverview({ data, stateBadge }: ItemOverviewProps) {
   const details = [
     data.year,
     data.runtime,
@@ -40,7 +43,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
       <div
         className={cn(
           `
-            hidden delay-50 animation-duration-400
+            hidden
             lg:mx-0 lg:block
           `,
           fly,
@@ -49,6 +52,8 @@ export function ItemOverview({ data }: ItemOverviewProps) {
         <PortraitCard
           title={data.title}
           image={data.posterUrl}
+          imagePreset="posterLarge"
+          priority
           className="
             group w-48 rounded-xl shadow-2xl
             lg:w-64
@@ -57,12 +62,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
         />
       </div>
       <div className="flex flex-col gap-5">
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-3 delay-100 animation-duration-400",
-            fly,
-          )}
-        >
+        <div className={cn("flex flex-wrap items-center gap-3", fly)}>
           <h1
             className="
               text-3xl font-black tracking-tight text-foreground drop-shadow-md
@@ -72,27 +72,29 @@ export function ItemOverview({ data }: ItemOverviewProps) {
           >
             {data.title}
           </h1>
-          {data.mediaItem && (
-            <ItemStateBadge
-              className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
-              id={data.mediaItem.id}
-              large
-            />
-          )}
+          {stateBadge ??
+            (data.mediaItem && (
+              <Suspense fallback={null}>
+                <ItemStateBadge
+                  className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
+                  id={data.mediaItem.id}
+                  large
+                />
+              </Suspense>
+            ))}
         </div>
         <ErrorFallback message="Failed to load item action toolbar.">
-          <ItemActionToolbar
-            title={data.title}
-            externalId={data.id}
-            mediaType={data.type}
-          />
+          <Suspense fallback={<Skeleton className="h-9 w-36 rounded-md" />}>
+            <ItemActionToolbar
+              title={data.title}
+              externalId={data.id}
+              mediaType={data.type}
+            />
+          </Suspense>
         </ErrorFallback>
         <div
           className={cn(
-            `
-              flex items-center gap-x-2.5 text-sm text-muted-foreground
-              delay-200 animation-duration-400
-            `,
+            "flex items-center gap-x-2.5 text-sm text-muted-foreground",
             fly,
           )}
         >
@@ -104,15 +106,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
           ))}
         </div>
         {data.genres.length > 0 && (
-          <div
-            className={cn(
-              `
-                flex flex-wrap items-center gap-2 delay-250
-                animation-duration-400
-              `,
-              fly,
-            )}
-          >
+          <div className={cn("flex flex-wrap items-center gap-2", fly)}>
             {data.genres.map((genre) => (
               <span
                 key={genre.id}
@@ -151,10 +145,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
         />
         <p
           className={cn(
-            `
-              max-w-4xl text-base/relaxed text-muted-foreground delay-350
-              animation-duration-400
-            `,
+            "max-w-4xl text-base/relaxed text-muted-foreground",
             fly,
           )}
         >

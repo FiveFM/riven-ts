@@ -33,6 +33,7 @@ function CastMemberCarousel({ cast }: CastMemberCarouselProps) {
               title={member.name}
               subtitle={member.character}
               image={member.profileUrl}
+              imagePreset="profile"
               className="
                 w-32
                 md:w-36
@@ -76,7 +77,7 @@ export function CastSection({ className, fetchCast }: CastSectionProps) {
     <section
       className={cn(
         `
-          mt-8 animation-duration-400
+          mt-8
           md:mt-12
         `,
         fly,

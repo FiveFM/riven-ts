@@ -1,23 +1,35 @@
+import { cacheLife, io } from "next/cache";
+
 import { TrendingDiscoveryPage } from "#app/(protected)/lists/trending/_components/trending-discovery-page/trending-discovery-page.tsx";
-import { getClient } from "#lib/graphql/client.ts";
+import { query } from "#lib/graphql/service-client.ts";
 
 import { GET_FILTERED_TMDB_TRENDING_MOVIES } from "./_queries/get-tmdb-trending-movies.query";
 
-async function fetchTrendingMoviesPage(page: number) {
-  "use server";
+async function fetchCachedTrendingMoviesPage(page: number) {
+  "use cache";
 
-  const { data } = await getClient().query({
+  cacheLife("hours");
+
+  const { data } = await query({
     query: GET_FILTERED_TMDB_TRENDING_MOVIES,
     variables: { page },
   });
 
-  return new Map(
-    (data?.tmdbTrendingMovies ?? []).map((item) => [item.id, item]),
-  );
+  return data?.tmdbTrendingMovies ?? [];
+}
+
+async function fetchTrendingMoviesPage(page: number) {
+  "use server";
+
+  const items = await fetchCachedTrendingMoviesPage(page);
+
+  return new Map(items.map((item) => [item.id, item]));
 }
 
 /** Infinite-scrolling list of trending movies. */
 export default async function TrendingMoviesPage() {
+  await io();
+
   const trendingMoviesPage = await fetchTrendingMoviesPage(1);
 
   return (

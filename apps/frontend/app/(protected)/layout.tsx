@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { headers } from "next/headers";
 
-import { authClient } from "#lib/auth/client.ts";
+import { getServerSession } from "#lib/auth/server-session.ts";
 import { isFeatureEnabled } from "#lib/enabled-features.ts";
 
 import { PageWrapper } from "./_components/page-wrapper.tsx";
@@ -19,13 +19,11 @@ import { PageWrapper } from "./_components/page-wrapper.tsx";
 import type { SidebarItem } from "./_components/sidebar/sidebar.tsx";
 
 export default async function ProtectedLayout({ children }: LayoutProps<"/">) {
-  const headersList = await headers();
+  const [headersList, authData] = await Promise.all([
+    headers(),
+    getServerSession(),
+  ]);
   const userAgentHeader = headersList.get("user-agent");
-  const authData = await authClient.getSession({
-    fetchOptions: {
-      throw: true,
-    },
-  });
   const isAdmin = authData?.user.role === "admin";
 
   const sidebarItems: readonly SidebarItem[] = [

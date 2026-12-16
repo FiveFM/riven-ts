@@ -36,7 +36,6 @@ interface ItemCastProps {
 export function ItemCast({ id, type }: ItemCastProps) {
   return (
     <CastSection
-      className="delay-550"
       fetchCast={async (locale) => fetchItemCast(id, type, locale)}
     />
   );

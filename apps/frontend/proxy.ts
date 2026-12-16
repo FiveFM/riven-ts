@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { GET_INSTANCE_SETUP_REQUIRED } from "#app/_queries/get-instance-setup-required.query.ts";
 import { privateEnvironment } from "#environment/private-environment.schema.ts";
-import { authClient } from "#lib/auth/client.ts";
+import { getCachedServerSession } from "#lib/auth/server-session.ts";
 import { getClient } from "#lib/graphql/client.ts";
 
 import type { AppRoutes, RedirectRoutes } from "./.next/types/routes";
@@ -13,6 +13,34 @@ const paths = {
   home: "/",
   instanceSetup: "/setup",
 } as const satisfies Record<string, AppRoutes | RedirectRoutes>;
+
+const SETUP_COMPLETE_CACHE_TTL_MS = 5 * 60 * 1000;
+let setupNotRequiredUntil = 0;
+
+async function isInstanceSetupRequired(pathname: string): Promise<boolean> {
+  const canUseCache =
+    process.env.NODE_ENV === "production" &&
+    process.env.ENABLE_MOCKS !== "true" &&
+    !pathname.startsWith(paths.instanceSetup);
+
+  if (canUseCache && performance.now() < setupNotRequiredUntil) {
+    return false;
+  }
+
+  const { data } = await getClient().query({
+    query: GET_INSTANCE_SETUP_REQUIRED,
+  });
+
+  const setupRequired = Boolean(data?.instanceStatus.setupRequired);
+
+  if (canUseCache && !setupRequired) {
+    setupNotRequiredUntil = performance.now() + SETUP_COMPLETE_CACHE_TTL_MS;
+  } else if (setupRequired) {
+    setupNotRequiredUntil = 0;
+  }
+
+  return setupRequired;
+}
 
 export async function proxy(request: NextRequest) {
   if (
@@ -27,25 +55,25 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(rewriteUrl);
   }
 
-  const { data: session } = await authClient.getSession();
+  const session = await getCachedServerSession(request.headers.get("cookie"));
 
   if (!session && request.nextUrl.pathname !== paths.login) {
     return NextResponse.redirect(new URL(paths.login, request.url));
   } else if (session && request.nextUrl.pathname === paths.login) {
     return NextResponse.redirect(new URL(paths.home, request.url));
   } else if (session?.user.role === "admin") {
-    const { data } = await getClient().query({
-      query: GET_INSTANCE_SETUP_REQUIRED,
-    });
+    const setupRequired = await isInstanceSetupRequired(
+      request.nextUrl.pathname,
+    );
 
     if (
       !request.nextUrl.pathname.startsWith(paths.instanceSetup) &&
-      data?.instanceStatus.setupRequired
+      setupRequired
     ) {
       return NextResponse.redirect(new URL(paths.instanceSetup, request.url));
     } else if (
       request.nextUrl.pathname.startsWith(paths.instanceSetup) &&
-      !data?.instanceStatus.setupRequired
+      !setupRequired
     ) {
       return NextResponse.redirect(new URL(paths.home, request.url));
     }
@@ -56,7 +84,7 @@ export async function proxy(request: NextRequest) {
 
 export const config: ProxyConfig = {
   matcher: [
-    // `mockServiceWorker.js` is the mocks' service worker script, which the browser can't follow through a redirect
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|mockServiceWorker.js).*)",
+    // Skip Next.js internals and static public assets (including `mockServiceWorker.js`)
+    "/((?!_next/static|_next/image|rating-logos/|favicon.ico|sitemap.xml|robots.txt|mockServiceWorker.js|.*(?:[.]svg|[.]png|[.]jpg|[.]jpeg|[.]webp|[.]avif|[.]gif|[.]ico|[.]woff2?)$).*)",
   ],
 };

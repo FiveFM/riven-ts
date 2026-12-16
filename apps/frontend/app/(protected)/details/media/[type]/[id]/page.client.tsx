@@ -5,21 +5,23 @@ import { ItemRecommendations } from "./_components/item-recommendations/item-rec
 import { ItemSeasons } from "./_components/item-seasons/item-seasons.tsx";
 import { SimilarItems } from "./_components/similar-items/similar-items.tsx";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 interface MediaDetailsPageProps {
   data: ComponentProps<typeof SingleMediaItem>["indexerData"];
+  stateBadge?: ReactNode;
 }
 
 /**
  * Movie/show details route with request actions, metadata, seasons, cast,
  * recommendations and similar items.
  */
-export function MediaDetailsPage({ data }: MediaDetailsPageProps) {
+export function MediaDetailsPage({ data, stateBadge }: MediaDetailsPageProps) {
   return (
     <SingleMediaItem
       indexerData={data}
       slots={{
+        stateBadge,
         seasonList: data.type === "show" && <ItemSeasons id={data.id} />,
         castList: <ItemCast id={data.id} type={data.type} />,
         itemMetadata: <ItemMetadata data={data} />,

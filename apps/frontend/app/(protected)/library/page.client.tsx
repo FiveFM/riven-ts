@@ -275,6 +275,9 @@ export function LibraryPage({
                     key={searchCount}
                     fetchPage={fetchNextPage}
                     initialData={initialResultsMap}
+                    initialHasMore={
+                      action.result.data?.hasNextPage ?? hasNextPage
+                    }
                     noItemsFoundMessage="Your library is empty"
                     getItemHref={(item) =>
                       `/details/media/${item.type}/${item.primaryExternalId}`

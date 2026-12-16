@@ -61,7 +61,7 @@ export function ItemRecommendations({ id, type }: ItemRecommendationsProps) {
     <section
       className={cn(
         `
-          mt-8 delay-600 animation-duration-400
+          mt-8
           md:mt-12
         `,
         fly,

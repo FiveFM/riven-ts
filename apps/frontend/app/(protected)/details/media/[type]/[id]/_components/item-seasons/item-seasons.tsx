@@ -116,7 +116,7 @@ export function ItemSeasons({ id }: ItemSeasonsProps) {
     <section
       className={cn(
         `
-          mt-8 delay-550 animation-duration-400
+          mt-8
           md:mt-12
         `,
         fly,

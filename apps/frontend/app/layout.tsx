@@ -23,7 +23,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       `}
       suppressHydrationWarning
     >
-      <head />
+      <head>
+        <link
+          rel="preconnect"
+          href="https://image.tmdb.org"
+          crossOrigin="anonymous"
+        />
+        <link rel="dns-prefetch" href="https://image.tmdb.org" />
+        <link rel="dns-prefetch" href="https://artworks.thetvdb.com" />
+      </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
       </body>

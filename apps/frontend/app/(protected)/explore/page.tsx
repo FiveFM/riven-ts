@@ -1,10 +1,16 @@
-import { getClient } from "#lib/graphql/client.ts";
+import { cacheLife } from "next/cache";
+
+import { query } from "#lib/graphql/service-client.ts";
 
 import { InfiniteItemGrid } from "../_components/infinite-item-grid/infinite-item-grid";
 import { GET_SEARCH_RESULTS } from "./_queries/get-search-results.query";
 
-async function fetchSearchResults(searchQuery: string, page: number) {
-  const { data } = await getClient().query({
+async function fetchCachedSearchResults(searchQuery: string, page: number) {
+  "use cache";
+
+  cacheLife("minutes");
+
+  const { data } = await query({
     query: GET_SEARCH_RESULTS,
     variables: {
       query: searchQuery,
@@ -16,15 +22,21 @@ async function fetchSearchResults(searchQuery: string, page: number) {
     throw new Error("Failed to load search results");
   }
 
+  return data.search;
+}
+
+async function fetchSearchResults(searchQuery: string, page: number) {
+  const search = await fetchCachedSearchResults(searchQuery, page);
+
   // Item IDs are only unique within a plugin and media type
   const items = new Map(
-    data.search.results.map(({ plugin, item }) => [
+    search.results.map(({ plugin, item }) => [
       `${plugin}:${item.type}:${item.id}`,
       item,
     ]),
   );
 
-  return { items, errors: data.search.errors };
+  return { items, errors: search.errors };
 }
 
 async function fetchSearchResultsPage(searchQuery: string, page: number) {

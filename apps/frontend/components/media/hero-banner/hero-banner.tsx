@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { Button } from "#components/_ui/button.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
 
 import type { ItemImage, Trailer } from "#app/_types/__generated__/graphql.ts";
 
@@ -27,6 +28,11 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
     return null;
   }
 
+  const backdropImage = backdropUrl
+    ? getOptimizedImageProps(backdropUrl, "backdrop")
+    : null;
+  const logoImage = logo ? getOptimizedImageProps(logo.url, "logo") : null;
+
   return (
     <div
       className="
@@ -39,7 +45,7 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
           `
             relative mb-6 flex h-[40vh] max-h-150 min-h-87.5 items-end
             justify-between overflow-hidden rounded-3xl bg-cover bg-center
-            shadow-2xl transition-all duration-500
+            shadow-2xl transition-all duration-300
             md:mb-10
           `,
           !showTrailer &&
@@ -48,10 +54,19 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
               md:p-12
             `,
         )}
-        style={{
-          backgroundImage: backdropUrl ? `url('${backdropUrl}')` : undefined,
-        }}
       >
+        {backdropImage && (
+          <Image
+            alt=""
+            src={backdropImage.src}
+            unoptimized={backdropImage.unoptimized}
+            fill
+            priority
+            fetchPriority="high"
+            sizes="100vw"
+            className="object-cover object-center select-none"
+          />
+        )}
         <div
           className="
             absolute inset-0 bg-linear-to-t from-black/90 via-black/40
@@ -101,10 +116,11 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
               "
               style={{ aspectRatio: logo?.aspectRatio }}
             >
-              {logo && (
+              {logo && logoImage && (
                 <Image
                   alt="Logo"
-                  src={logo.url}
+                  src={logoImage.src}
+                  unoptimized={logoImage.unoptimized}
                   height={logo.height}
                   width={logo.width}
                   loading="eager"

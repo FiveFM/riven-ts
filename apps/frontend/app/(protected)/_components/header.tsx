@@ -107,7 +107,7 @@ export function Header({ modifierKey, sidebarItems, signedIn }: HeaderProps) {
         void onSubmit();
       }
     },
-    300,
+    200,
     [inputValue],
   );
 

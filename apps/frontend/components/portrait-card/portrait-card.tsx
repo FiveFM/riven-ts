@@ -3,6 +3,9 @@ import { Check, Mountain } from "lucide-react";
 import Image from "next/image";
 
 import { Checkbox } from "#components/_ui/checkbox.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
+
+import type { ImagePreset } from "#lib/utils/optimize-image.ts";
 
 export interface PortraitCardProps extends Pick<
   React.HTMLAttributes<HTMLDivElement>,
@@ -16,6 +19,8 @@ export interface PortraitCardProps extends Pick<
   onSelectToggle?: () => void;
   topRight?: React.ReactNode;
   showContent?: boolean;
+  imagePreset?: Extract<ImagePreset, "poster" | "posterLarge" | "profile">;
+  priority?: boolean;
 }
 
 /**
@@ -32,6 +37,8 @@ export function PortraitCard({
   showContent = true,
   subtitle,
   topRight,
+  imagePreset = "poster",
+  priority = false,
 }: PortraitCardProps) {
   function renderImage() {
     if (!image) {
@@ -47,34 +54,38 @@ export function PortraitCard({
       );
     }
 
+    const optimizedImage = getOptimizedImageProps(image, imagePreset);
+
     return (
       <>
         <Image
           alt={title}
-          src={image}
-          loading="lazy"
+          src={optimizedImage.src}
+          unoptimized={optimizedImage.unoptimized}
+          loading={priority ? "eager" : "lazy"}
+          priority={priority}
+          decoding="async"
           className={cn(
             `
-              size-full object-cover transition-transform duration-700 ease-out
-              will-change-transform
+              size-full object-cover transition-transform duration-300 ease-out
               group-hover:scale-110
             `,
             isSelected ? "scale-105 opacity-40 grayscale-[0.5]" : "opacity-100",
           )}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 200px"
         />
         <div
           className="
             absolute inset-0 bg-linear-to-t from-black/90 via-black/50
-            to-transparent opacity-90 transition-opacity duration-500
+            to-transparent opacity-90 transition-opacity duration-200
             group-hover:opacity-100
           "
         />
         <div
           className="
             absolute inset-0 bg-linear-to-t from-primary/20 via-transparent
-            to-transparent opacity-0 transition-opacity duration-500
+            to-transparent opacity-0 transition-opacity duration-200
             group-hover:opacity-100
           "
         />
@@ -157,7 +168,8 @@ export function PortraitCard({
       className={cn(
         `
           group relative aspect-2/3 w-full overflow-hidden rounded-xl bg-card
-          text-left shadow-sm ring-1 ring-border transition-all duration-500
+          text-left shadow-sm ring-1 ring-border
+          transition-[box-shadow,border-color] duration-200
           hover:shadow-2xl hover:shadow-black/50 hover:ring-primary/30
         `,
         isSelected &&

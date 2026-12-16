@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { StatusBadge } from "#components/media/status-badge/status-badge.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
 
 import { formatEpisodeDetails } from "../../_utilities/format-episode-details.ts";
 
@@ -33,6 +34,9 @@ export interface EpisodeCardProps {
  */
 export function EpisodeCard({ episode, href, state }: EpisodeCardProps) {
   const details = formatEpisodeDetails(episode);
+  const stillImage = episode.posterUrl
+    ? getOptimizedImageProps(episode.posterUrl, "still")
+    : null;
 
   return (
     <Link
@@ -52,13 +56,14 @@ export function EpisodeCard({ episode, href, state }: EpisodeCardProps) {
           md:w-56
         "
       >
-        {episode.posterUrl ? (
+        {stillImage ? (
           <Image
             alt=""
-            src={episode.posterUrl}
+            src={stillImage.src}
+            unoptimized={stillImage.unoptimized}
             loading="lazy"
             className="
-              object-cover transition-transform duration-700 ease-out
+              object-cover transition-transform duration-300 ease-out
               group-hover:scale-105
             "
             fill

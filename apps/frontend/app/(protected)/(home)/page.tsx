@@ -40,7 +40,10 @@ export default function HomePage() {
         <RecentlyAdded />
         <div
           className={cn(
-            "flex flex-col gap-4 delay-150 fill-mode-backwards",
+            `
+              flex flex-col gap-4 [contain-intrinsic-size:auto_320px]
+              [content-visibility:auto]
+            `,
             fly,
           )}
         >
@@ -48,7 +51,10 @@ export default function HomePage() {
         </div>
         <div
           className={cn(
-            "flex flex-col gap-4 delay-200 fill-mode-backwards",
+            `
+              flex flex-col gap-4 [contain-intrinsic-size:auto_320px]
+              [content-visibility:auto]
+            `,
             fly,
           )}
         >

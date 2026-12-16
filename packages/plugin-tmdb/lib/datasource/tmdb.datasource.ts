@@ -51,6 +51,22 @@ const externalIdCacheOptions = {
   ttl: Duration.fromObject({ week: 1 }).as("seconds"),
 };
 
+const searchCacheOptions = {
+  ttl: Duration.fromObject({ minutes: 10 }).as("seconds"),
+};
+
+const listCacheOptions = {
+  ttl: Duration.fromObject({ hours: 1 }).as("seconds"),
+};
+
+const detailCacheOptions = {
+  ttl: Duration.fromObject({ hours: 6 }).as("seconds"),
+};
+
+const genreCacheOptions = {
+  ttl: Duration.fromObject({ hours: 24 }).as("seconds"),
+};
+
 export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public override baseURL = "https://api.themoviedb.org/3/";
 
@@ -142,7 +158,9 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   }
 
   public async getMovieDetails(movieId: string) {
-    const response = await this.get<unknown>(`movie/${movieId}`);
+    const response = await this.get<unknown>(`movie/${movieId}`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return movieDetails200Schema.parse(response);
   }
@@ -150,6 +168,9 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public async getMovieAlternativeTitles(movieId: string) {
     const response = await this.get<unknown>(
       `movie/${movieId}/alternative_titles`,
+      {
+        cacheOptions: detailCacheOptions,
+      },
     );
 
     return movieAlternativeTitles200Schema.parse(response);
@@ -160,6 +181,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         append_to_response: "external_ids",
       },
+      cacheOptions: detailCacheOptions,
     });
 
     return ShowDetails.parse(response);
@@ -174,7 +196,9 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   }
 
   public async getNowPlaying() {
-    const response = await this.get<unknown>(`movie/now_playing`);
+    const response = await this.get<unknown>(`movie/now_playing`, {
+      cacheOptions: listCacheOptions,
+    });
 
     return movieNowPlayingList200Schema.parse(response);
   }
@@ -187,6 +211,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         language: locale,
       },
+      cacheOptions: genreCacheOptions,
     });
 
     // The movie and TV genre list responses share the same shape
@@ -204,25 +229,32 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
         query,
         page: page.toString(),
       },
+      cacheOptions: searchCacheOptions,
     });
 
     return SearchMultiResponse.parse(response);
   }
 
   public async getReleaseDates(tmdbId: string) {
-    const response = await this.get<unknown>(`movie/${tmdbId}/release_dates`);
+    const response = await this.get<unknown>(`movie/${tmdbId}/release_dates`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return movieReleaseDates200Schema.parse(response);
   }
 
   public async getShowContentRatings(showId: string) {
-    const response = await this.get<unknown>(`tv/${showId}/content_ratings`);
+    const response = await this.get<unknown>(`tv/${showId}/content_ratings`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return ShowContentRatings.parse(response);
   }
 
   public async getExternalIds(movieId: string) {
-    const response = await this.get<unknown>(`movie/${movieId}/external_ids`);
+    const response = await this.get<unknown>(`movie/${movieId}/external_ids`, {
+      cacheOptions: externalIdCacheOptions,
+    });
 
     return movieExternalIds200Schema.parse(response);
   }
@@ -232,6 +264,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         page: page.toString(),
       },
+      cacheOptions: listCacheOptions,
     });
 
     return trendingMovies200Schema.parse(response);
@@ -242,6 +275,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         page: page.toString(),
       },
+      cacheOptions: listCacheOptions,
     });
 
     return ShowListResponse.parse(response);
@@ -256,6 +290,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         language: locale,
       },
+      cacheOptions: detailCacheOptions,
     });
 
     return MediaVideos.parse(response);
@@ -264,25 +299,34 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public async getMovieRecommendations(movieId: string) {
     const response = await this.get<unknown>(
       `movie/${movieId}/recommendations`,
+      {
+        cacheOptions: detailCacheOptions,
+      },
     );
 
     return MovieRecommendations.parse(response);
   }
 
   public async getShowRecommendations(showId: string) {
-    const response = await this.get<unknown>(`tv/${showId}/recommendations`);
+    const response = await this.get<unknown>(`tv/${showId}/recommendations`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return ShowListResponse.parse(response);
   }
 
   public async getSimilarMovies(movieId: string) {
-    const response = await this.get<unknown>(`movie/${movieId}/similar`);
+    const response = await this.get<unknown>(`movie/${movieId}/similar`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return MovieSimilarItems.parse(response);
   }
 
   public async getSimilarShows(showId: string) {
-    const response = await this.get<unknown>(`tv/${showId}/similar`);
+    const response = await this.get<unknown>(`tv/${showId}/similar`, {
+      cacheOptions: detailCacheOptions,
+    });
 
     return ShowListResponse.parse(response);
   }
@@ -292,6 +336,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         language,
       },
+      cacheOptions: detailCacheOptions,
     });
 
     return MovieCredits.parse(response);
@@ -305,6 +350,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         language,
       },
+      cacheOptions: detailCacheOptions,
     });
 
     return ShowAggregateCredits.parse(response);
@@ -322,6 +368,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
         params: {
           language,
         },
+        cacheOptions: detailCacheOptions,
       },
     );
 
@@ -337,6 +384,7 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
       params: {
         language,
       },
+      cacheOptions: detailCacheOptions,
     });
 
     return MediaImages.parse(response);

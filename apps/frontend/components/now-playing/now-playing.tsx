@@ -6,7 +6,7 @@ import Fade from "embla-carousel-fade";
 import { Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import React, { startTransition, useEffect, useState } from "react";
+import React, { startTransition, useEffect, useMemo, useState } from "react";
 import { useHoverDirty } from "react-use";
 
 import { fly } from "#components/_animations/fly.ts";
@@ -16,6 +16,7 @@ import {
   CarouselContent,
   CarouselItem,
 } from "#components/_ui/carousel.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
 
 import { getAlignmentClasses } from "./_utilities/get-alignment-classes.ts";
 
@@ -53,13 +54,16 @@ export function NowPlaying({
   heightClass = "h-[350px] md:h-[420px]",
   autoplayDelay = 5000,
 }: NowPlayingProps) {
-  const [autoplayPlugin, fadePlugin] = [
-    Autoplay({
-      delay: autoplayDelay,
-      stopOnMouseEnter: true,
-    }),
-    Fade(),
-  ];
+  const plugins = useMemo(
+    () => [
+      Autoplay({
+        delay: autoplayDelay,
+        stopOnMouseEnter: true,
+      }),
+      Fade(),
+    ],
+    [autoplayDelay],
+  );
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -98,14 +102,31 @@ export function NowPlaying({
       return;
     }
 
-    setCurrentIndex(api.selectedScrollSnap());
-
-    api.on("select", () => {
+    const onSelect = () => {
       startTransition(() => {
         setCurrentIndex(api.selectedScrollSnap());
       });
-    });
+    };
+
+    setCurrentIndex(api.selectedScrollSnap());
+    api.on("select", onSelect);
+
+    return () => {
+      api.off("select", onSelect);
+    };
   }, [api]);
+
+  const slideCount = data.length;
+  const shouldMountSlideMedia = (index: number) => {
+    if (slideCount <= 3) {
+      return true;
+    }
+
+    const prevIndex = (currentIndex - 1 + slideCount) % slideCount;
+    const nextIndex = (currentIndex + 1) % slideCount;
+
+    return index === currentIndex || index === prevIndex || index === nextIndex;
+  };
 
   return (
     <div
@@ -115,7 +136,7 @@ export function NowPlaying({
     >
       <Carousel
         setApi={setApi}
-        plugins={[autoplayPlugin, fadePlugin]}
+        plugins={plugins}
         opts={{ duration: 40, loop: true, watchDrag: false }}
         className="relative"
         aria-label="Now playing movies carousel"
@@ -128,7 +149,17 @@ export function NowPlaying({
             const backgroundGradient =
               "radial-gradient(120% 160% at 0% 100%, black 0%, transparent 70%), linear-gradient(to bottom, transparent 10%, black 100%)";
 
-            const animationClass = i === currentIndex ? fly : "hidden";
+            const isCurrent = i === currentIndex;
+            const mountMedia = shouldMountSlideMedia(i);
+            const animationClass = isCurrent ? fly : "hidden";
+            const backdropImage =
+              mountMedia && item.backdropUrl
+                ? getOptimizedImageProps(item.backdropUrl, "backdrop")
+                : null;
+            const logoImage =
+              mountMedia && item.logo
+                ? getOptimizedImageProps(item.logo.url, "logo")
+                : null;
 
             const { __typename: _, ...restRatings } = item.ratings ?? {};
             const ratings = Object.entries(restRatings).filter(
@@ -140,14 +171,18 @@ export function NowPlaying({
                 key={item.id}
                 className={cn("relative w-full", heightClass)}
               >
-                {item.backdropUrl && (
+                {backdropImage && (
                   <Image
-                    src={item.backdropUrl}
+                    src={backdropImage.src}
+                    unoptimized={backdropImage.unoptimized}
                     alt={item.title}
                     className="
                       absolute size-full object-cover object-top select-none
                     "
-                    loading="lazy"
+                    loading={i === 0 ? "eager" : "lazy"}
+                    priority={i === 0}
+                    fetchPriority={i === 0 ? "high" : "auto"}
+                    sizes="(max-width: 768px) 100vw, 95vw"
                     fill
                   />
                 )}
@@ -172,7 +207,7 @@ export function NowPlaying({
                   <div className="flex w-full max-w-3xl flex-col">
                     <div
                       className={cn(
-                        "flex h-24 items-end delay-100 animation-duration-1000",
+                        "flex h-24 items-end animation-duration-200",
                         animationClass,
                       )}
                     >
@@ -184,21 +219,25 @@ export function NowPlaying({
                           "
                           style={{ aspectRatio: item.logo.aspectRatio }}
                         >
-                          <Image
-                            src={item.logo.url}
-                            alt={item.title}
-                            className={cn(
-                              `
-                                max-h-full max-w-[80%] object-contain
-                                drop-shadow-2xl
-                              `,
-                              alignment === "left" && "object-bottom-left",
-                              alignment === "right" && "object-bottom-right",
-                              alignment === "center" && "object-bottom",
-                            )}
-                            height={item.logo.height}
-                            width={item.logo.width}
-                          />
+                          {logoImage && (
+                            <Image
+                              src={logoImage.src}
+                              unoptimized={logoImage.unoptimized}
+                              alt={item.title}
+                              loading={i === 0 ? "eager" : "lazy"}
+                              className={cn(
+                                `
+                                  max-h-full max-w-[80%] object-contain
+                                  drop-shadow-2xl
+                                `,
+                                alignment === "left" && "object-bottom-left",
+                                alignment === "right" && "object-bottom-right",
+                                alignment === "center" && "object-bottom",
+                              )}
+                              height={item.logo.height}
+                              width={item.logo.width}
+                            />
+                          )}
                         </div>
                       ) : (
                         <h1
@@ -217,8 +256,7 @@ export function NowPlaying({
                       className={cn(
                         `
                           mt-2 flex flex-wrap items-center gap-4 text-xs
-                          font-medium text-white delay-200
-                          animation-duration-1000
+                          font-medium text-white animation-duration-200
                           md:mt-4 md:text-sm
                         `,
                         getAlignmentClasses(alignment, "flex"),
@@ -327,8 +365,7 @@ export function NowPlaying({
                         className={cn(
                           `
                             mt-3 line-clamp-2 max-w-xl text-xs/relaxed
-                            text-white/90 drop-shadow-md delay-300
-                            animation-duration-1000
+                            text-white/90 drop-shadow-md animation-duration-200
                             md:mt-4 md:text-base
                           `,
                           animationClass,
@@ -341,8 +378,7 @@ export function NowPlaying({
                       <div
                         className={cn(
                           `
-                            mt-4 flex flex-wrap gap-2 delay-400
-                            animation-duration-1000
+                            mt-4 flex flex-wrap gap-2 animation-duration-200
                             md:mt-6
                           `,
                           getAlignmentClasses(alignment, "flex"),
@@ -367,8 +403,7 @@ export function NowPlaying({
                     <div
                       className={cn(
                         `
-                          mt-6 flex flex-wrap gap-4 delay-500
-                          animation-duration-1000
+                          mt-6 flex flex-wrap gap-4 animation-duration-200
                           md:mt-8
                         `,
                         getAlignmentClasses(alignment, "flex"),

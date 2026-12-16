@@ -5,7 +5,9 @@ import Link from "next/link";
 import React, { Suspense } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
+import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
 
 import { ItemActionToolbar } from "../../../../../_components/item-action-toolbar/item-action-toolbar.tsx";
 import { formatEpisodeDetails } from "../../../_utilities/format-episode-details.ts";
@@ -28,6 +30,10 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
     ...formatEpisodeDetails(episode),
   ];
 
+  const stillImage = episode.posterUrl
+    ? getOptimizedImageProps(episode.posterUrl, "still")
+    : null;
+
   return (
     <div
       className="
@@ -40,17 +46,17 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
           `
             relative hidden aspect-video w-80 items-center justify-center
             overflow-hidden rounded-xl bg-muted text-muted-foreground shadow-2xl
-            delay-50 animation-duration-400
             lg:flex
             xl:w-96
           `,
           fly,
         )}
       >
-        {episode.posterUrl ? (
+        {stillImage ? (
           <Image
             alt=""
-            src={episode.posterUrl}
+            src={stillImage.src}
+            unoptimized={stillImage.unoptimized}
             className="object-cover"
             fill
             sizes="384px"
@@ -127,13 +133,15 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
           </div>
         </div>
         <ErrorFallback message="Failed to load item action toolbar.">
-          <ItemActionToolbar
-            title={episode.title}
-            externalId={show.id}
-            mediaType="episode"
-            episodeNumber={episode.number}
-            seasonNumber={episode.seasonNumber}
-          />
+          <Suspense fallback={<Skeleton className="h-9 w-36 rounded-md" />}>
+            <ItemActionToolbar
+              title={episode.title}
+              externalId={show.id}
+              mediaType="episode"
+              episodeNumber={episode.number}
+              seasonNumber={episode.seasonNumber}
+            />
+          </Suspense>
         </ErrorFallback>
         <div
           className={cn(

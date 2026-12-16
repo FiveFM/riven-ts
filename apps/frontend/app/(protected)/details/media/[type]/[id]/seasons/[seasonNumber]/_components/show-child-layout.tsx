@@ -2,6 +2,7 @@ import Image from "next/image";
 
 import { BackdropBackground } from "#components/media/backdrop-background/backdrop-background.tsx";
 import { HeroBanner } from "#components/media/hero-banner/hero-banner.tsx";
+import { getOptimizedImageProps } from "#lib/utils/optimize-image.ts";
 
 import type { GetSeasonQuery } from "../_queries/get-season.query.typegen.ts";
 import type { PropsWithChildren } from "react";
@@ -18,20 +19,26 @@ export function ShowChildLayout({
   show,
   children,
 }: PropsWithChildren<ShowChildLayoutProps>) {
+  const blurredBackdrop = show.backdropUrl
+    ? getOptimizedImageProps(show.backdropUrl, "backdropBlur")
+    : null;
+
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip">
-      {show.backdropUrl && (
+      {blurredBackdrop && (
         <BackdropBackground
           image={
             <Image
               alt=""
               className="
-                size-full object-cover opacity-30 blur-3xl transition-opacity
-                duration-1000 ease-[easeOutCubic]
+                size-full scale-110 object-cover opacity-30 blur-2xl
+                transition-opacity duration-300 ease-[easeOutCubic]
                 starting:opacity-0
               "
-              src={show.backdropUrl}
+              src={blurredBackdrop.src}
+              unoptimized={blurredBackdrop.unoptimized}
               loading="lazy"
+              sizes="300px"
               fill
             />
           }

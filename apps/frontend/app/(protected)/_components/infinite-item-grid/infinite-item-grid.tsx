@@ -27,9 +27,13 @@ interface InfiniteItemGridProps<T extends ListItemProps["mediaItem"]> {
    */
   isSelectable?: boolean;
   /**
-   * Flies each page's items in with a staggered delay as they load.
+   * Flies each page's items in as they load.
    */
   isAnimated?: boolean;
+  /**
+   * Whether more pages are known to exist after `initialData`. Defaults to `true`.
+   */
+  initialHasMore?: boolean;
 }
 
 const getDefaultItemHref = (item: ListItemProps["mediaItem"]) =>
@@ -47,14 +51,14 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   getItemHref = getDefaultItemHref,
   isSelectable = false,
   isAnimated = false,
+  initialHasMore = true,
 }: InfiniteItemGridProps<T>) {
-  // Kept per page so each page's animation is staggered from its own first item
   const [loadedPages, setLoadedPages] = useState<Map<string, T>[]>([
     initialData,
   ]);
   const [page, setPage] = useState(1);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialHasMore);
 
   if (initialData.size === 0) {
     return <p>{noItemsFoundMessage}</p>;
@@ -63,18 +67,16 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   return (
     <>
       {loadedPages.flatMap((pageItems) =>
-        [...pageItems].map(([key, item], index) => (
+        [...pageItems].map(([key, item]) => (
           <div
             key={key}
             className={cn(
-              "aspect-2/3 w-full",
-              isAnimated && ["animation-duration-700", fly],
+              `
+                aspect-2/3 w-full [contain-intrinsic-size:auto_280px]
+                [content-visibility:auto]
+              `,
+              isAnimated && fly,
             )}
-            style={
-              isAnimated
-                ? { animationDelay: `${(index * 30).toString()}ms` }
-                : undefined
-            }
           >
             <ListItem
               mediaItem={item}

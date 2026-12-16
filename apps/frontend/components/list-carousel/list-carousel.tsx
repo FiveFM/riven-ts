@@ -28,14 +28,10 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
       className="mt-0"
     >
       <CarouselContent className="-ml-3">
-        {items.map((item, i) => (
+        {items.map((item) => (
           <CarouselItem
             key={item.id}
-            className={cn(
-              "basis-auto pl-3 animation-duration-700",
-              !ignoreAnimation && fly,
-            )}
-            style={{ animationDelay: `${(i * 50).toString()}ms` }}
+            className={cn("basis-auto pl-3", !ignoreAnimation && fly)}
           >
             <ListItem
               mediaItem={item}

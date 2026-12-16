@@ -43,12 +43,12 @@
     cubic-bezier(0.25, 1, 0.5, 1);
   --animate-accordion-collapse: accordion-collapse 0.4s
     cubic-bezier(0.25, 1, 0.5, 1);
-  --animate-fly-in: fly-in var(--tw-animation-duration, 0.4s) easeOutCubic
+  --animate-fly-in: fly-in var(--tw-animation-duration, 0.16s) easeOutCubic
     backwards;
 
   @keyframes fly-in {
     from {
-      transform: translateY(20px);
+      transform: translateY(6px);
       opacity: 0;
     }
 
