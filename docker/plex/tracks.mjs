@@ -35,8 +35,42 @@ const {
   RIVEN_PLUGIN_SETTING__REPO_PLUGIN_PLEX__plexToken: token,
 } = process.env;
 
+function normalizeTitle(value) {
+  return String(value)
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function matchesEpisode(title, episode) {
+  const series = normalizeTitle(episode.grandparentTitle ?? "");
+
+  if (!series || typeof title !== "string") {
+    return false;
+  }
+
+  const match =
+    /\bs(?<season>\d{1,3})[ ._-]*e(?<episode>\d{1,4})\b/iu.exec(title) ??
+    /\b(?<season>\d{1,3})x(?<episode>\d{1,4})\b/iu.exec(title);
+
+  if (
+    !match ||
+    /^(?:[ ._-]*e\d|[-+]\d)/iu.test(title.slice(match.index + match[0].length))
+  ) {
+    return false;
+  }
+
+  const prefix = normalizeTitle(title.slice(0, match.index));
+
+  return (
+    (prefix === series || prefix.replace(/ (?:19|20)\d{2}$/u, "") === series) &&
+    Number(match.groups.season) === episode.parentIndex &&
+    Number(match.groups.episode) === episode.index
+  );
+}
+
 // Use the server's own subtitle search when neither SubDL nor the file has Dutch.
-export function fallback(offers, media) {
+export function fallback(offers, media, episode) {
   const score = (offer) =>
     Number(offer.title?.includes(media.videoResolution + "p")) +
     2 * Number(/\b(?:blu[ .-]?ray|bd|bdrip)\b/i.test(offer.title)) -
@@ -44,6 +78,7 @@ export function fallback(offers, media) {
   return offers
     .filter(
       (s) =>
+        (!episode || matchesEpisode(s.title, episode)) &&
         s.key &&
         s.codec === "srt" &&
         ["nld", "dut"].includes(s.languageCode) &&
@@ -64,11 +99,55 @@ async function api(route, method = "GET") {
       "X-Plex-Client-Identifier": "riven-stage-tracks",
     },
   });
-  if (!res.ok)
-    throw Error("Plex HTTP " + res.status + " on " + route.split("?")[0]);
+
+  if (!res.ok) {
+    throw Object.assign(
+      new Error(
+        `Plex HTTP ${String(res.status)} on ${String(route).split("?")[0]}`,
+      ),
+      { status: res.status },
+    );
+  }
+
   if (method === "PUT" || route.split("?")[0].endsWith("/refresh"))
     return res.body?.cancel();
   return (await res.json()).MediaContainer;
+}
+
+/** @param {Record<string, {id: number, key?: string, selected?: boolean} | undefined>} tracks */
+export async function applyTracks(partId, tracks, done, send) {
+  let applied = 0;
+
+  for (const [field, stream] of Object.entries(tracks)) {
+    if (!stream || done[field]) {
+      continue;
+    }
+
+    // Plex has already saved a selected external subtitle. Selecting it
+    // again can invalidate the external stream ID after a library scan.
+    if (field === "subtitleStreamID" && stream.key && stream.selected) {
+      done[field] = stream.id;
+      continue;
+    }
+
+    try {
+      await send(
+        `/library/parts/${String(partId)}?${field}=${String(stream.id)}`,
+        "PUT",
+      );
+    } catch (error) {
+      if (error.status !== 400) {
+        throw error;
+      }
+
+      return { applied, retry: true };
+    }
+
+    applied += 1;
+    done[field] = stream.id;
+  }
+
+  return { applied, retry: false };
 }
 
 async function inventory(dir, files = new Map()) {
@@ -185,7 +264,11 @@ async function reconcile(state) {
                 const results = await api(
                   route + "?language=nl&forced=0&hearingImpaired=0",
                 );
-                const offer = fallback(results.Stream ?? [], media);
+                const offer = fallback(
+                  results.Stream ?? [],
+                  media,
+                  section.type === "show" ? video : undefined,
+                );
                 if (offer)
                   await api(
                     route + "?key=" + encodeURIComponent(offer.key),
@@ -219,16 +302,14 @@ async function reconcile(state) {
             pending++;
             continue;
           }
-          for (const [field, stream] of Object.entries(tracks)) {
-            if (!stream || done[field]) continue;
-            // A track selected by the container default may change when Plex
-            // reloads the account preferences. Save the initial choice once.
-            await api(
-              "/library/parts/" + part.id + "?" + field + "=" + stream.id,
-              "PUT",
-            );
-            applied++;
-            done[field] = stream.id;
+          const selection = await applyTracks(part.id, tracks, done, api);
+
+          applied += selection.applied;
+
+          if (selection.retry) {
+            // Keep the per-item backoff and refresh stream IDs on the next pass.
+            pending += 1;
+            continue;
           }
           if (sidecar) done.sidecar = true;
           if (nextCheck) done.nextCheck = nextCheck;
