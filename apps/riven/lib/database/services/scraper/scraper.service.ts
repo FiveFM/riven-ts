@@ -1,9 +1,14 @@
-import { MediaItem, Season, Show } from "@repo/util-plugin-sdk/dto/entities";
+import {
+  Episode,
+  MediaItem,
+  Season,
+  Show,
+} from "@repo/util-plugin-sdk/dto/entities";
 import { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 import { MediaItemScrapeErrorIncorrectState } from "@repo/util-plugin-sdk/schemas/events/media-item.scrape.error.incorrect-state.event";
 import { MediaItemScrapeErrorNoStreamsFound } from "@repo/util-plugin-sdk/schemas/events/media-item.scrape.error.no-streams-found.event";
 
-import { ValidationError } from "@mikro-orm/core";
+import { LockMode, ValidationError } from "@mikro-orm/core";
 import {
   CreateRequestContext,
   Transactional,
@@ -66,6 +71,14 @@ export class ScraperService extends BaseService {
     if (!nextSearchAt) {
       if (hasChildren) {
         return { status: "delegated", item } as const;
+      }
+
+      if (item instanceof Episode) {
+        // Episodes released together also give up together. Without taking turns, none of them
+        // would see that the others failed, and their season and show would never fail.
+        await this.em.findOneOrFail(Show, item.show.id, {
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        });
       }
 
       item.state = "failed";
