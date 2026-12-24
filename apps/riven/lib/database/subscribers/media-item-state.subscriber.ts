@@ -277,14 +277,26 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     return acc;
   }
 
-  #determineFixedState(item: MediaItem) {
-    const fixedStates = new Set<MediaItemState>(["paused", "failed"]);
-
-    if (fixedStates.has(item.state)) {
+  /**
+   * A paused item stays paused until it is resumed. A failed item only stays failed while it has no files,
+   * as a file can still arrive after Riven gave up on it, e.g. as part of a season pack.
+   */
+  #determineFixedState(item: MediaItem, hasFiles: boolean) {
+    if (item.state === "paused" || (item.state === "failed" && !hasFiles)) {
       return item.state;
     }
 
     return null;
+  }
+
+  async #hasMediaEntry(item: MediaItem) {
+    if (!(item instanceof Episode || item instanceof Movie)) {
+      return false;
+    }
+
+    const filesystemEntries = await item.filesystemEntries.loadItems();
+
+    return filesystemEntries.some((entry) => entry.type === "media");
   }
 
   #determineParentStateFromChildren(
@@ -366,9 +378,17 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     children: (Season | Episode)[],
     nextStatesMap: NextStatesMap,
   ): Promisable<MediaItemState> {
+    const childrenState = this.#determineParentStateFromChildren(
+      children,
+      nextStatesMap,
+    );
+
+    const hasCompletedChildren =
+      childrenState === "completed" || childrenState === "partially_completed";
+
     return (
-      this.#determineFixedState(item) ??
-      this.#determineParentStateFromChildren(children, nextStatesMap) ??
+      this.#determineFixedState(item, hasCompletedChildren) ??
+      childrenState ??
       this.#computeState(item)
     );
   }
@@ -378,19 +398,15 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
       return "unreleased";
     }
 
-    if (this.#determineFixedState(item)) {
-      return item.state;
+    const hasMediaEntry = await this.#hasMediaEntry(item);
+    const fixedState = this.#determineFixedState(item, hasMediaEntry);
+
+    if (fixedState) {
+      return fixedState;
     }
 
-    if (item instanceof Episode || item instanceof Movie) {
-      const filesystemEntries = await item.filesystemEntries.loadItems();
-      const hasMediaEntry = filesystemEntries.some(
-        (entry) => entry.type === "media",
-      );
-
-      if (hasMediaEntry) {
-        return "completed";
-      }
+    if (hasMediaEntry) {
+      return "completed";
     }
 
     const blacklistedStreams = await item.blacklistedStreams.loadItems({

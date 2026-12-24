@@ -124,6 +124,25 @@ it("gives up on an item once its schedule has ended", async ({
   });
 });
 
+it("completes an item that turns out to have a file instead of giving up on it", async ({
+  updateItem,
+  findItem,
+  services: { scraperService },
+  completedMovieContext: { completedMovie },
+}) => {
+  await updateItem(completedMovie.id, {
+    state: "indexed",
+    searchStartedAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
+    scrapedAt: DateTime.utc().minus({ days: 1 }).toJSDate(),
+  });
+
+  await scraperService.claimSearch(completedMovie.id, "movie");
+
+  await expect(findItem(completedMovie.id)).resolves.toMatchObject({
+    state: "completed",
+  });
+});
+
 it("marks a season as failed once Riven has given up on all of its episodes", async ({
   updateItem,
   findItem,

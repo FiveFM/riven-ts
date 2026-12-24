@@ -1,4 +1,8 @@
-import { BlacklistedStream } from "@repo/util-plugin-sdk/dto/entities";
+import {
+  BlacklistedStream,
+  MediaItem,
+  Season,
+} from "@repo/util-plugin-sdk/dto/entities";
 
 import { DateTime } from "luxon";
 import { describe, expect } from "vitest";
@@ -139,6 +143,65 @@ describe("onFlush", () => {
       await em.flush();
 
       expect(movie.state).toBe("completed");
+    });
+
+    it("completes a failed movie once it has a media filesystem entry", async ({
+      em,
+      factories: { movieFactory, mediaEntryFactory },
+    }) => {
+      const movie = await movieFactory.createOne({
+        releaseDate: pastReleaseDate.toJSDate(),
+        state: "failed",
+        indexedAt: indexedAt.toJSDate(),
+      });
+
+      expect(movie.state).toBe("failed");
+      expect(movie.itemRequest.getProperty("state")).toBe("failed");
+
+      movie.filesystemEntries.add(
+        mediaEntryFactory.makeOne({ mediaItem: movie }),
+      );
+
+      await em.flush();
+
+      expect(movie.state).toBe("completed");
+      expect(movie.itemRequest.getProperty("state")).toBe("completed");
+    });
+
+    it("keeps a paused movie paused when it has a media filesystem entry", async ({
+      em,
+      factories: { movieFactory, mediaEntryFactory },
+    }) => {
+      const movie = await movieFactory.createOne({
+        releaseDate: pastReleaseDate.toJSDate(),
+        state: "paused",
+        indexedAt: indexedAt.toJSDate(),
+      });
+
+      movie.filesystemEntries.add(
+        mediaEntryFactory.makeOne({ mediaItem: movie }),
+      );
+
+      await em.flush();
+
+      expect(movie.state).toBe("paused");
+    });
+
+    it("keeps a failed movie without a media filesystem entry failed", async ({
+      em,
+      factories: { movieFactory, streamFactory },
+    }) => {
+      const movie = await movieFactory.createOne({
+        releaseDate: pastReleaseDate.toJSDate(),
+        state: "failed",
+        indexedAt: indexedAt.toJSDate(),
+      });
+
+      movie.streams.add(await streamFactory.createOne());
+
+      await em.flush();
+
+      expect(movie.state).toBe("failed");
     });
 
     it("sets a released movie with an available stream to scraped", async ({
@@ -453,6 +516,69 @@ describe("onFlush", () => {
       expect(episode.state).toBe("completed");
       expect(season.state).toBe("completed");
       expect(show.state).toBe("completed");
+    });
+
+    it.for([
+      { completedEpisodes: 1, expectedState: "partially_completed" },
+      { completedEpisodes: 10, expectedState: "completed" },
+    ] as const)(
+      "moves a failed season and show to $expectedState when $completedEpisodes of 10 episodes get a file",
+      async (
+        { completedEpisodes, expectedState },
+        {
+          orm,
+          factories: { mediaEntryFactory },
+          indexedShowContext: { indexedShow },
+        },
+      ) => {
+        const em = orm.em.fork();
+
+        await em.nativeUpdate(
+          MediaItem,
+          { itemRequest: indexedShow.itemRequest },
+          { state: "failed" },
+        );
+        await em.nativeUpdate(
+          Season,
+          { show: indexedShow, number: { $gt: 1 } },
+          { isRequested: false },
+        );
+
+        const season = await em.findOneOrFail(
+          Season,
+          { show: indexedShow, number: 1 },
+          { populate: ["episodes", "show.itemRequest"] },
+        );
+
+        for (const episode of season.episodes.slice(0, completedEpisodes)) {
+          episode.filesystemEntries.add(
+            mediaEntryFactory.makeOne({ mediaItem: episode }),
+          );
+        }
+
+        await em.flush();
+
+        const show = season.show.getEntity();
+
+        expect(season.state).toBe(expectedState);
+        expect(show.state).toBe(expectedState);
+        expect(show.itemRequest.getProperty("state")).not.toBe("failed");
+      },
+    );
+
+    it("keeps a failed season failed while none of its episodes have a file", async ({
+      em,
+      season,
+    }) => {
+      season.state = "failed";
+
+      await em.persist(season).flush();
+
+      season.title = "A brand new title";
+
+      await em.flush();
+
+      expect(season.state).toBe("failed");
     });
 
     it("cascades a reset episode's state up through the season to the show in a single flush", async ({

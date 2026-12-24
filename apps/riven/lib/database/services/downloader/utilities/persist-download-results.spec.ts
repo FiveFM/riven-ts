@@ -1,7 +1,9 @@
+import { Episode } from "@repo/util-plugin-sdk/dto/entities";
 import { MediaItemDownloadError } from "@repo/util-plugin-sdk/schemas/events/media-item.download.error.event";
 import { MediaItemDownloadErrorIncorrectState } from "@repo/util-plugin-sdk/schemas/events/media-item.download.incorrect-state.event";
 
 import { NotFoundError, ref } from "@mikro-orm/core";
+import { DateTime } from "luxon";
 import { expect, vi } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
@@ -303,4 +305,68 @@ it("updates the state of a season to completed when downloading a season pack", 
   );
 
   expect(updatedItem.state).toBe("completed");
+});
+
+it("completes an episode that Riven gave up on when a season pack contains it", async ({
+  em,
+  orm,
+  scrapedShowContext: {
+    seasons: [season],
+    streams: [stream],
+  },
+  services: { downloaderService, scraperService },
+}) => {
+  expect.assert(season);
+  expect.assert(stream);
+
+  season.streams.add(stream);
+
+  await em.persist(season).flush();
+
+  const episodes = await season.episodes.loadItems();
+  const [failedEpisode] = episodes;
+
+  expect.assert(failedEpisode);
+
+  // Episodes of an airing season are searched for separately, so the first ones can be given up on
+  // before the season pack is released
+  await em.nativeUpdate(
+    Episode,
+    { id: failedEpisode.id },
+    {
+      searchStartedAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
+      scrapedAt: DateTime.utc().minus({ days: 1 }).toJSDate(),
+    },
+  );
+
+  await expect(
+    scraperService.claimSearch(failedEpisode.id, "episode"),
+  ).resolves.toMatchObject({ status: "exhausted", item: { state: "failed" } });
+
+  await downloaderService.downloadItem(
+    season.id,
+    {
+      torrentId: "1",
+      infoHash: stream.infoHash,
+      provider: null,
+      files: episodes.map<MatchedFile>((episode) => ({
+        size: 1024,
+        link: `http://example.com/${episode.id}.mp4`,
+        path: `/${episode.id}.mp4`,
+        name: `${episode.id}.mp4`,
+        matchedMediaItemId: episode.id,
+        isCachedFile: false,
+      })),
+    },
+    "@repo/plugin-test",
+  );
+
+  const updatedEpisode = await orm.em
+    .fork()
+    .findOneOrFail(Episode, failedEpisode.id, { populate: ["season"] });
+
+  await expect(updatedEpisode.getMediaEntries()).resolves.toHaveLength(1);
+
+  expect(updatedEpisode.state).toBe("completed");
+  expect(updatedEpisode.season.getProperty("state")).toBe("completed");
 });
