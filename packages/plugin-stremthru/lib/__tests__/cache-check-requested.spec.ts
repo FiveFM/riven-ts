@@ -213,3 +213,39 @@ it("rejects with the reason the cache check failed", async ({
     }),
   ).rejects.toThrow("Failed to get cache torrent status: 500");
 });
+
+it("refreshes a previous miss when the next availability check finds files", async ({
+  file,
+  server,
+  plugin,
+  settings,
+  logger,
+  dataSourceMap,
+}) => {
+  const check = plugin.hooks["riven.media-item.download.cache-check-requested"];
+
+  expect.assert(check);
+
+  const items: CacheCheckResponse["data"]["items"] = [];
+  const files = [file("movie.mkv")];
+
+  server.use(
+    http.get("**/v0/store/torz/check", () =>
+      HttpResponse.json<CacheCheckResponse>({ data: { items } }),
+    ),
+  );
+
+  const request = () =>
+    check({
+      dataSources: dataSourceMap,
+      event: { infoHashes: [hash(1)], provider: "realdebrid" },
+      logger,
+      settings,
+    });
+
+  await expect(request()).resolves.toStrictEqual({});
+
+  items.push({ hash: hash(1), status: "cached", files });
+
+  await expect(request()).resolves.toStrictEqual({ [hash(1)]: files });
+});

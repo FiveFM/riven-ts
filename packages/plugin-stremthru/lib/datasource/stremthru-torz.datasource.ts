@@ -266,9 +266,10 @@ export class StremThruTorzAPI extends BaseDataSource<StremThruSettings> {
       params: {
         hash: chunk.join(","),
       },
-      cacheOptions: {
-        ttl: 60 * 60 * 24,
-      },
+      // The queue already shares this result within an attempt. A later
+      // attempt needs fresh availability, even for an identical hash list.
+      skipCache: true,
+      cacheOptions: { ttl: 0 },
     });
 
     const {
