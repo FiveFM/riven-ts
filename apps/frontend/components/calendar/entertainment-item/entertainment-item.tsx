@@ -3,6 +3,7 @@ import { Film, Tv } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 
+import { formatSeasonTitle } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/_utilities/format-season-title.ts";
 import { getTypeStyle } from "#components/calendar/utilities/get-type-style.ts";
 
 import type { EntertainmentItemData } from "#components/calendar/types.d.ts";
@@ -14,21 +15,9 @@ function buildItemPath(item: EntertainmentItemData) {
       return `/details/media/${item.type}/${item.primaryExternalId}` as const;
     }
     case "season": {
-      if (!item.number) {
-        throw new Error("Season number is required for season items");
-      }
-
       return `/details/media/show/${item.primaryExternalId}/seasons/${item.number.toString()}` as const;
     }
     case "episode": {
-      if (!item.seasonNumber) {
-        throw new Error("Season number is required for episode items");
-      }
-
-      if (!item.number) {
-        throw new Error("Episode number is required for episode items");
-      }
-
       return `/details/media/show/${item.primaryExternalId}/seasons/${item.seasonNumber.toString()}/episodes/${item.number.toString()}` as const;
     }
   }
@@ -71,15 +60,11 @@ export function EntertainmentItem({ item, compact }: EntertainmentItemProps) {
           >
             {item.fullTitle}
           </div>
-          {item.type === "episode" &&
-            item.seasonNumber &&
-            item.number &&
-            !compact && (
-              <div className="text-xs text-muted-foreground">
-                Season {item.seasonNumber}
-                {item.number && `, Episode ${item.number.toString()}`}
-              </div>
-            )}
+          {item.type === "episode" && !compact && (
+            <div className="text-xs text-muted-foreground">
+              {formatSeasonTitle(item.seasonNumber)}, Episode {item.number}
+            </div>
+          )}
         </div>
       </>
     );
