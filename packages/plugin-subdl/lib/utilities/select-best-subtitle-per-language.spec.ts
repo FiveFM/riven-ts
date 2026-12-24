@@ -124,6 +124,33 @@ it("selects a subtitle for the requested episode when searching for an episode",
   expect([...selected]).toStrictEqual([["english", results[3]]]);
 });
 
+it.for([
+  { seasonNumber: 0, episodeNumber: 5 },
+  { seasonNumber: 3, episodeNumber: 0 },
+])(
+  "only selects a subtitle for season $seasonNumber episode $episodeNumber",
+  ({ seasonNumber, episodeNumber }, { episodeSubtitle }) => {
+    const requested = episodeSubtitle(
+      "requested-episode",
+      seasonNumber,
+      episodeNumber,
+    );
+
+    const selected = selectBestSubtitlePerLanguage(
+      [episodeSubtitle("other-episode", 3, 4), requested],
+      {
+        type: "tv",
+        tmdbId: undefined,
+        imdbId: "tt0944947",
+        seasonNumber,
+        episodeNumber,
+      },
+    );
+
+    expect([...selected]).toStrictEqual([["english", requested]]);
+  },
+);
+
 it("selects nothing when no subtitle is for the requested episode", ({
   episodeSubtitle,
 }) => {

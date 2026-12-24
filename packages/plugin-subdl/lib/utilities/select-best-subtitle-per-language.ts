@@ -71,7 +71,8 @@ export function selectBestSubtitlePerLanguage(
   { type, seasonNumber, episodeNumber }: ItemMetadata,
 ) {
   const bestPerLanguage = new Map<string, SubtitleResponse>();
-  const isEpisodeSearch = type === "tv" && seasonNumber && episodeNumber;
+  const isEpisodeSearch =
+    type === "tv" && seasonNumber !== undefined && episodeNumber !== undefined;
 
   for (const sub of results) {
     const isMatchingSubtitle =
