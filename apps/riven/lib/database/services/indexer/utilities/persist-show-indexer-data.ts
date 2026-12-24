@@ -14,6 +14,8 @@ import assert from "node:assert";
 
 import { getValidationErrorMessage } from "#database/services/core/utilities/get-validation-error-message.ts";
 
+import { reopenFailedParents } from "./reopen-failed-parents.ts";
+
 import type { EntityManager } from "@mikro-orm/core";
 import type { MediaItemIndexRequestedShowResponse } from "@repo/util-plugin-sdk/schemas/events/media-item.index.requested.event";
 
@@ -253,6 +255,10 @@ export async function persistShowIndexerData(
     });
 
     await validateOrReject(show);
+
+    if (existingShow) {
+      await reopenFailedParents(em, show);
+    }
 
     // A null filter requests every regular season. Only that exact selection
     // can be collapsed without losing specials or seasons still to be indexed.

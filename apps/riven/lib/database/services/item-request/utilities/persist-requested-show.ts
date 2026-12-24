@@ -110,7 +110,11 @@ export async function persistRequestedShow(
   ) {
     // A partial import may have no rows for the added seasons. In that case
     // there is no season change for the state subscriber to observe.
-    if (existingItem.isPartialRequest && existingItem.state === "completed") {
+    // A failed request would also refuse to be indexed.
+    if (
+      existingItem.isPartialRequest &&
+      (existingItem.state === "completed" || existingItem.state === "failed")
+    ) {
       existingItem.state = "processing";
       existingItem.completedAt = null;
     }
