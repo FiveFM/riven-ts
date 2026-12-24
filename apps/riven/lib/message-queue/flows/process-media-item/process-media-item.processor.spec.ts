@@ -50,7 +50,6 @@ const it = baseIt
       ) => {
         const job = await createMockJob<ProcessMediaItemFlow["input"]>({
           step: "scrape",
-          isRootItem: true,
           mediaItem: {
             id: item.id,
             type: item.type,
@@ -104,36 +103,100 @@ it("enqueues the item for scraping and waits for the scrape to finish", async ({
   expect(job.data.childJobId).toBe(childJob.id);
 });
 
-it("fails without scraping an item that has exhausted its scrape attempts", async ({
+it("waits without scraping when the next search is not due yet", async ({
   em,
   createProcessorJob,
   processJob,
-  overrideRuntimeSettings,
   indexedMovieContext: { indexedMovie },
   flowAddSpy,
 }) => {
-  overrideRuntimeSettings({
-    general: { scraping: { maximumFailedAttempts: 3 } },
-  });
+  const lastSearchAt = DateTime.utc().minus({ minutes: 10 });
 
-  // Bypasses the subscribers, so the item remains scrapable
   await em.nativeUpdate(
     MediaItem,
     { id: indexedMovie.id },
-    { failedScrapeAttempts: 3 },
+    {
+      searchStartedAt: lastSearchAt.toJSDate(),
+      scrapedAt: lastSearchAt.toJSDate(),
+    },
   );
 
-  const job = await createProcessorJob(
-    indexedMovie,
-    { step: "scrape" },
-    { hasPendingChildren: true },
+  const job = await createProcessorJob(indexedMovie, { step: "scrape" });
+  const moveToDelayedSpy = vi.spyOn(job, "moveToDelayed");
+
+  await expect(processJob(job)).rejects.toBeInstanceOf(DelayedError);
+
+  expect(flowAddSpy).not.toHaveBeenCalled();
+  expect(job.data.step).toBe("scrape");
+  expect(moveToDelayedSpy).toHaveBeenCalledExactlyOnceWith(
+    lastSearchAt.plus({ hours: 1 }).toMillis(),
+    "token",
   );
+});
+
+it("fails without scraping an item whose search schedule has ended", async ({
+  em,
+  createProcessorJob,
+  processJob,
+  indexedMovieContext: { indexedMovie },
+  flowAddSpy,
+}) => {
+  await em.nativeUpdate(
+    MediaItem,
+    { id: indexedMovie.id },
+    {
+      searchStartedAt: DateTime.utc().minus({ days: 30 }).toJSDate(),
+      scrapedAt: DateTime.utc().minus({ days: 1 }).toJSDate(),
+    },
+  );
+
+  const job = await createProcessorJob(indexedMovie, { step: "scrape" });
 
   await expect(processJob(job)).rejects.toThrow(
     new UnrecoverableError(
-      `${indexedMovie.fullTitle} has exhausted all scrape attempts and cannot be scraped again`,
+      `${indexedMovie.fullTitle} was not found within 30 days and will not be searched for again`,
     ),
   );
+
+  expect(flowAddSpy).not.toHaveBeenCalled();
+});
+
+it("processes the missing parts of a partially completed show instead of the whole show", async ({
+  spyOnAddBulk,
+  createProcessorJob,
+  processJob,
+  seeders: { seedPartiallyCompletedShow },
+  flowAddSpy,
+}) => {
+  const addBulkSpy = spyOnAddBulk().mockResolvedValue([]);
+  const { show } = await seedPartiallyCompletedShow();
+  const missingEpisodes = await show.getIncompleteEpisodes();
+
+  expect(missingEpisodes).not.toHaveLength(0);
+
+  const job = await createProcessorJob(show, { step: "scrape" });
+
+  await expect(processJob(job)).resolves.toBeUndefined();
+
+  expect(flowAddSpy).not.toHaveBeenCalled();
+  expect(
+    addBulkSpy.mock.calls.flatMap(([nodes]) =>
+      nodes.map(
+        ({ data }) => (data as ProcessMediaItemFlow["input"]).mediaItem.id,
+      ),
+    ),
+  ).toStrictEqual(missingEpisodes.map(({ id }) => id));
+});
+
+it("finishes quietly when the item was completed while its next search was waiting", async ({
+  createProcessorJob,
+  processJob,
+  completedMovieContext: { completedMovie },
+  flowAddSpy,
+}) => {
+  const job = await createProcessorJob(completedMovie, { step: "scrape" });
+
+  await expect(processJob(job)).resolves.toBeUndefined();
 
   expect(flowAddSpy).not.toHaveBeenCalled();
 });
@@ -158,35 +221,44 @@ it("enqueues the item for downloading after a successful scrape", async ({
   expect(job.data.childJobId).toBe(childJob.id);
 });
 
-it.for([
-  {
-    isRootItem: true,
-    childJobId: "scrape",
-    error: "failed to scrape after all attempts",
-  },
-  { isRootItem: false, childJobId: undefined, error: "failed to scrape" },
-])(
-  "fails when scraping failed (root item: $isRootItem)",
+it.for(["scrape", undefined])(
+  "waits for the next search when scraping failed (child ID: %s)",
   async (
-    { isRootItem, childJobId, error },
+    childJobId,
     {
+      em,
       createProcessorJob,
       processJob,
       indexedMovieContext: { indexedMovie },
       flowAddSpy,
     },
   ) => {
+    const lastSearchAt = DateTime.utc();
+
+    await em.nativeUpdate(
+      MediaItem,
+      { id: indexedMovie.id },
+      {
+        searchStartedAt: lastSearchAt.toJSDate(),
+        scrapedAt: lastSearchAt.toJSDate(),
+      },
+    );
+
     const job = await createProcessorJob(
       indexedMovie,
-      { step: "validate-scrape", isRootItem, childJobId },
+      { step: "validate-scrape", childJobId },
       { ignoredChildren: { "bull:scrape-item:scrape": "No streams" } },
     );
+    const moveToDelayedSpy = vi.spyOn(job, "moveToDelayed");
 
-    await expect(processJob(job)).rejects.toThrow(
-      new UnrecoverableError(`${indexedMovie.fullTitle} ${error}`),
-    );
+    await expect(processJob(job)).rejects.toBeInstanceOf(DelayedError);
 
     expect(flowAddSpy).not.toHaveBeenCalled();
+    expect(job.data.step).toBe("scrape");
+    expect(moveToDelayedSpy).toHaveBeenCalledExactlyOnceWith(
+      lastSearchAt.plus({ hours: 1 }).toMillis(),
+      "token",
+    );
   },
 );
 
@@ -246,15 +318,23 @@ it("completes a successful download retry despite the previous download failure"
   expect(job.data.step).toBe("complete");
 });
 
-it("schedules another scrape 30 minutes after a failed download", async ({
+it("waits for the next search after a failed download", async ({
+  em,
   createProcessorJob,
   processJob,
   scrapedMovieContext: { scrapedMovie },
+  flowAddSpy,
 }) => {
-  vi.useFakeTimers({
-    now: DateTime.utc().startOf("minute").toJSDate(),
-    toFake: ["Date"],
-  });
+  const lastSearchAt = DateTime.utc();
+
+  await em.nativeUpdate(
+    MediaItem,
+    { id: scrapedMovie.id },
+    {
+      searchStartedAt: lastSearchAt.toJSDate(),
+      scrapedAt: lastSearchAt.toJSDate(),
+    },
+  );
 
   const job = await createProcessorJob(
     scrapedMovie,
@@ -266,13 +346,12 @@ it("schedules another scrape 30 minutes after a failed download", async ({
 
   await expect(processJob(job)).rejects.toBeInstanceOf(DelayedError);
 
+  expect(flowAddSpy).not.toHaveBeenCalled();
   expect(job.data.step).toBe("scrape");
   expect(moveToDelayedSpy).toHaveBeenCalledExactlyOnceWith(
-    DateTime.utc().plus({ minutes: 30 }).toMillis(),
+    lastSearchAt.plus({ hours: 1 }).toMillis(),
     "token",
   );
-
-  vi.useRealTimers();
 });
 
 it.for([

@@ -85,7 +85,7 @@ it("returns the general section with its default values", async ({
   expect(response.body.singleResult.errors).toBeUndefined();
   expect(response.body.singleResult.data?.settingsSection).toMatchObject({
     id: "general",
-    values: { scraping: { maximumFailedAttempts: 10 } },
+    values: { scheduling: { scheduleOffsetMinutes: 30 } },
   });
 });
 
@@ -145,7 +145,7 @@ it("reports issues for an invalid update", async ({
       query: UPDATE_SETTINGS_SECTION,
       variables: {
         id: "general",
-        values: { scraping: { maximumFailedAttempts: "many" } },
+        values: { scheduling: { scheduleOffsetMinutes: "many" } },
       },
     },
     { contextValue: gqlContext },
@@ -156,7 +156,7 @@ it("reports issues for an invalid update", async ({
   expect(response.body.singleResult.errors).toBeUndefined();
   expect(response.body.singleResult.data?.updateSettingsSection).toMatchObject({
     success: false,
-    issues: [{ path: "scraping.maximumFailedAttempts" }],
+    issues: [{ path: "scheduling.scheduleOffsetMinutes" }],
   });
 });
 
@@ -183,7 +183,7 @@ it("flags a restart as required after a valid update", async ({
       query: UPDATE_SETTINGS_SECTION,
       variables: {
         id: "general",
-        values: { scraping: { maximumFailedAttempts: 5 } },
+        values: { scheduling: { scheduleOffsetMinutes: 5 } },
       },
     },
     { contextValue: gqlContext },
@@ -214,7 +214,7 @@ it("resets the given fields whilst saving a section", async ({
   services,
 }) => {
   await services.settingsService.writeValues("riven", {
-    upsert: { maximumFailedAttempts: 5 },
+    upsert: { scheduleOffsetMinutes: 5 },
     delete: [],
   });
 
@@ -227,7 +227,7 @@ it("resets the given fields whilst saving a section", async ({
       variables: {
         id: "general",
         values: {},
-        reset: ["scraping.maximumFailedAttempts"],
+        reset: ["scheduling.scheduleOffsetMinutes"],
       },
     },
     { contextValue: gqlContext },
@@ -243,5 +243,5 @@ it("resets the given fields whilst saving a section", async ({
 
   await expect(
     services.settingsService.getStoredValues("riven"),
-  ).resolves.not.toHaveProperty("maximumFailedAttempts");
+  ).resolves.not.toHaveProperty("scheduleOffsetMinutes");
 });

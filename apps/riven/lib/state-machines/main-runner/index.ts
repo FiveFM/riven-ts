@@ -298,38 +298,6 @@ export const mainRunnerMachine = setup({
                 scrapeItemProcessor,
                 self.send,
                 input.plugins,
-                {},
-                {
-                  settings: {
-                    backoffStrategy: (attemptsMade) => {
-                      const [after2, after5, after10] =
-                        getRuntimeSettings().general.scraping
-                          .scrapeCooldownHours;
-
-                      if (attemptsMade >= 10) {
-                        return Duration.fromObject({ hours: after10 }).as(
-                          "milliseconds",
-                        );
-                      }
-
-                      if (attemptsMade >= 5) {
-                        return Duration.fromObject({ hours: after5 }).as(
-                          "milliseconds",
-                        );
-                      }
-
-                      if (attemptsMade >= 2) {
-                        return Duration.fromObject({ hours: after2 }).as(
-                          "milliseconds",
-                        );
-                      }
-
-                      return Duration.fromObject({ minutes: 30 }).as(
-                        "milliseconds",
-                      );
-                    },
-                  },
-                },
               ),
               "download-item": createFlowWorker(
                 DownloadItemFlow,

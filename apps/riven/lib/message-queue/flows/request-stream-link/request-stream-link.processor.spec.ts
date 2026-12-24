@@ -672,7 +672,6 @@ it("adds a job to reprocess the lowest common denominator in the item's hierarch
   expect(flowAddSpy).toHaveBeenCalledWith([
     expect.objectContaining({
       data: expect.objectContaining({
-        isRootItem: true,
         mediaItem: expect.objectContaining({
           id: completedShow.id,
         }),

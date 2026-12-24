@@ -1,6 +1,7 @@
 import {
   Episode,
   ItemRequest,
+  MediaItem,
   Season,
   Show,
 } from "@repo/util-plugin-sdk/dto/entities";
@@ -692,6 +693,37 @@ it("requests every season except specials when no seasons were requested", async
   await expect(
     em.fork().findOneOrFail(ItemRequest, itemRequest.id),
   ).resolves.toMatchObject({ isPartialRequest: false, seasons: null });
+});
+
+it("keeps the search schedules of a show and its children when it is re-indexed", async ({
+  indexedShow,
+  em,
+  factories: { showItemRequestFactory },
+  services: { indexerService },
+}) => {
+  const itemRequest = await showItemRequestFactory.createOne({
+    state: "requested",
+    seasons: null,
+  });
+
+  await indexerService.indexItem(indexedShow(itemRequest.id));
+
+  const searchStartedAt = DateTime.utc()
+    .minus({ days: 3 })
+    .startOf("second")
+    .toJSDate();
+
+  await em.nativeUpdate(MediaItem, {}, { searchStartedAt });
+  await indexerService.indexItem(indexedShow(itemRequest.id));
+
+  const items = await em.fork().find(MediaItem, {});
+
+  expect(new Set(items.map(({ type }) => type))).toStrictEqual(
+    new Set(["show", "season", "episode"]),
+  );
+  expect(items.map((item) => item.searchStartedAt)).toStrictEqual(
+    items.map(() => searchStartedAt),
+  );
 });
 
 it("only requests the requested seasons of a partial request", async ({

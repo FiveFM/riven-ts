@@ -28,15 +28,6 @@ export const GeneralSettings = z
           .boolean()
           .default(false)
           .describe("Only scrape dubbed anime."),
-        maximumFailedAttempts: z
-          .int()
-          .nonnegative()
-          .max(10)
-          .default(10)
-          .transform((val) => (val === 0 ? Number.MAX_SAFE_INTEGER : val))
-          .describe(
-            "The maximum number of scrape attempts before giving up on an item. Set to 0 to allow unlimited attempts (not recommended).",
-          ),
         minimumAverageBitrateMovies: z
           .int()
           .positive()
@@ -62,19 +53,6 @@ export const GeneralSettings = z
           .default(false)
           .describe(
             "If true, Riven will prefer to download season packs over show packs.",
-          ),
-        scrapeCooldownHours: z
-          .tuple([
-            z.int().nonnegative().default(2),
-            z.int().nonnegative().default(6),
-            z.int().nonnegative().default(24),
-          ])
-          .default([2, 6, 24])
-          .describe(
-            dedent`
-              The cooldown periods (in hours) to apply after failed scrape attempts,
-              in the format [> 2 attempts, > 5 attempts, > 10 attempts].
-            `,
           ),
       })
       .meta({ title: "Scraping" }),

@@ -130,18 +130,3 @@ it("logs and processes nothing for an unknown item", async ({
     expect.objectContaining({ err: expect.any(Error) }),
   );
 });
-
-it.for([
-  { preferSeasonPacks: true, expected: ["movie", "season"] },
-  { preferSeasonPacks: false, expected: ["movie", "show"] },
-])(
-  "treats $expected as root item types when season packs are preferred: $preferSeasonPacks",
-  (
-    { preferSeasonPacks, expected },
-    { overrideRuntimeSettings, services: { mediaItemService } },
-  ) => {
-    overrideRuntimeSettings({ general: { scraping: { preferSeasonPacks } } });
-
-    expect([...mediaItemService.rootItemTypes]).toStrictEqual(expected);
-  },
-);

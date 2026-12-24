@@ -42,7 +42,6 @@ it(`enqueues a scrape for each incomplete season when a "${eventType}" event is 
               mediaItem: expect.objectContaining({
                 id: season.id,
               }),
-              isRootItem: false,
             }),
           }),
         ]),
@@ -82,7 +81,6 @@ it(`enqueues a scrape for each incomplete episode when a "${eventType}" event is
               mediaItem: expect.objectContaining({
                 id: episode.id,
               }),
-              isRootItem: false,
             }),
           }),
         ]),

@@ -7,30 +7,6 @@ import { enqueueProcessItemRequest } from "#message-queue/flows/process-item-req
 import { enqueueProcessMediaItem } from "#message-queue/flows/process-media-item/enqueue-process-media-item.ts";
 import { logger } from "#utilities/logger/logger.ts";
 
-import type { ProcessMediaItemFlow } from "#message-queue/flows/process-media-item/process-media-item.schema.ts";
-import type { MediaItem } from "@repo/util-plugin-sdk/dto/entities";
-
-function getMediaItemStep(
-  item: MediaItem,
-): ProcessMediaItemFlow["input"]["step"] {
-  switch (item.state) {
-    case "partially_completed":
-    case "indexed": {
-      return "scrape";
-    }
-    case "scraped": {
-      return "download";
-    }
-    case "downloaded":
-    case "failed":
-    case "completed":
-    case "paused":
-    case "unreleased": {
-      throw new Error(`Unexpected media item state: ${item.state}`);
-    }
-  }
-}
-
 export const retryLibrary = fromPromise(async () => {
   try {
     logger.verbose("Retrying library items");
@@ -72,7 +48,6 @@ export const retryLibrary = fromPromise(async () => {
       for (const itemToProcess of itemsToProcess) {
         await enqueueProcessMediaItem({
           id: itemToProcess.id,
-          step: getMediaItemStep(itemToProcess),
           fanOut: false,
         });
       }

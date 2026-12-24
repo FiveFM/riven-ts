@@ -12,7 +12,7 @@ import type { UUID } from "node:crypto";
 import type { PartialDeep } from "type-fest";
 
 export interface EnqueueProcessMediaItemInput extends Partial<
-  Pick<ProcessMediaItemFlow["input"], "step" | "isRootItem">
+  Pick<ProcessMediaItemFlow["input"], "step">
 > {
   id: UUID;
   /**
@@ -26,12 +26,7 @@ export interface EnqueueProcessMediaItemInput extends Partial<
 }
 
 export async function enqueueProcessMediaItem(
-  {
-    id,
-    step = "scrape",
-    isRootItem = true,
-    fanOut = true,
-  }: EnqueueProcessMediaItemInput,
+  { id, step = "scrape", fanOut = true }: EnqueueProcessMediaItemInput,
   opts: FlowJob["opts"] = {},
 ) {
   const mediaItemsToProcess = fanOut
@@ -55,7 +50,6 @@ export async function enqueueProcessMediaItem(
         {
           step,
           mediaItem,
-          isRootItem,
         },
         {
           opts: {

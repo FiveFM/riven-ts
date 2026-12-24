@@ -114,6 +114,7 @@ it("throws a MediaItemIndexErrorIncorrectState error if the item request is in a
 });
 
 it("updates the movie with the latest data if it already exists", async ({
+  em,
   services: { indexerService },
   factories: { movieItemRequestFactory },
 }) => {
@@ -151,6 +152,10 @@ it("updates the movie with the latest data if it already exists", async ({
 
   vi.setSystemTime(DateTime.utc().plus({ months: 2 }).toJSDate());
 
+  const searchStartedAt = DateTime.utc().startOf("second").toJSDate();
+
+  await em.nativeUpdate(Movie, { id: initialMovie.id }, { searchStartedAt });
+
   const { item: updatedReleasedMovie } = await indexerService.indexItem({
     id: itemRequest.id,
     title: "Test Movie",
@@ -170,6 +175,10 @@ it("updates the movie with the latest data if it already exists", async ({
       scrapedAt: initialMovie.scrapedAt,
     }),
   );
+
+  await expect(
+    em.fork().findOneOrFail(Movie, initialMovie.id),
+  ).resolves.toMatchObject({ searchStartedAt });
 });
 
 it("rejects a movie request without a TMDB ID", async ({

@@ -1,4 +1,4 @@
-import { MediaItem } from "@repo/util-plugin-sdk/dto/entities";
+import { MediaItem, Season, Show } from "@repo/util-plugin-sdk/dto/entities";
 import { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 import { MediaItemScrapeErrorIncorrectState } from "@repo/util-plugin-sdk/schemas/events/media-item.scrape.error.incorrect-state.event";
 import { MediaItemScrapeErrorNoStreamsFound } from "@repo/util-plugin-sdk/schemas/events/media-item.scrape.error.no-streams-found.event";
@@ -14,6 +14,7 @@ import assert from "node:assert";
 
 import { BaseService } from "#database/services/core/base-service.ts";
 
+import { getNextSearchAt } from "./utilities/get-next-search-at.ts";
 import { persistScrapeResults } from "./utilities/persist-scrape-results.ts";
 
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
@@ -21,13 +22,24 @@ import type { ParsedData } from "@repo/util-rank-torrent-name";
 import type { UUID } from "node:crypto";
 
 export class ScraperService extends BaseService {
+  /**
+   * Decides whether an item may be searched for now, and records the search before it runs.
+   *
+   * Recording it up front means that a search which crashes Riven still counts,
+   * so restarting can never lead to extra searches.
+   */
   @CreateRequestContext()
-  public async getItemToScrape(id: UUID, type: MediaItemType) {
+  @Transactional()
+  public async claimSearch(id: UUID, type: MediaItemType) {
     const item = await this.em.getRepository(MediaItem).findOneOrFail({
       id,
       type,
       isRequested: true,
     });
+
+    if (item.state === "completed" || item.state === "failed") {
+      return { status: "finished", item } as const;
+    }
 
     const processableStates: MediaItemState[] = [
       "indexed",
@@ -42,7 +54,35 @@ export class ScraperService extends BaseService {
       );
     }
 
-    return item;
+    const hasChildren = item instanceof Show || item instanceof Season;
+
+    if (hasChildren && item.state === "partially_completed") {
+      // Searching for everything again is wasteful when only some parts are missing
+      return { status: "delegated", item } as const;
+    }
+
+    const nextSearchAt = getNextSearchAt(item);
+
+    if (!nextSearchAt) {
+      if (hasChildren) {
+        return { status: "delegated", item } as const;
+      }
+
+      item.state = "failed";
+
+      return { status: "exhausted", item } as const;
+    }
+
+    const now = DateTime.utc();
+
+    if (nextSearchAt > now) {
+      return { status: "waiting", item, nextSearchAt } as const;
+    }
+
+    item.searchStartedAt ??= now.toJSDate();
+    item.scrapedAt = now.toJSDate();
+
+    return { status: "due", item } as const;
   }
 
   #updateScrapeMetadata(item: MediaItem, newFailedScrapeAttempts: number) {

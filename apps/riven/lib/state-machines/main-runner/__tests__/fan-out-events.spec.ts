@@ -73,22 +73,21 @@ it.for<{ type: string; createEvent: (item: Show) => MainRunnerMachineEvent }>([
 
     actor.send(createEvent(scrapedShow));
 
-    // Processing the enqueued seasons enqueues further root jobs, so only the fanned-out (non-root) jobs are relevant
+    const incompleteSeasonIds = incompleteSeasons.map(({ id }) => id);
+
     const getFannedOutItemIds = () =>
       flowAddBulkSpy.mock.calls
         .flatMap(([nodes]) => nodes)
         .filter(({ queueName }) => queueName === "process-media-item")
         .map(({ data }) => ProcessMediaItemFlow.shape.input.parse(data))
-        .filter(({ isRootItem }) => !isRootItem)
         .map(({ mediaItem }) => mediaItem.id);
 
     await vi.waitFor(() => {
-      expect(getFannedOutItemIds()).toHaveLength(incompleteSeasons.length);
+      expect(getFannedOutItemIds()).toStrictEqual(
+        expect.arrayContaining(incompleteSeasonIds),
+      );
     });
 
-    expect(getFannedOutItemIds()).toStrictEqual(
-      expect.arrayContaining(incompleteSeasons.map(({ id }) => id)),
-    );
     expect(getFannedOutItemIds()).not.toContain(completedSeason.id);
   },
 );

@@ -81,7 +81,12 @@ export async function persistMovieIndexerData(
     await validateOrReject(mediaItem);
 
     await em.upsert(Movie, mediaItem, {
-      onConflictExcludeFields: ["createdAt", "indexedAt", "scrapedAt"],
+      onConflictExcludeFields: [
+        "createdAt",
+        "indexedAt",
+        "scrapedAt",
+        "searchStartedAt",
+      ],
     });
 
     em.assign(itemRequest, {

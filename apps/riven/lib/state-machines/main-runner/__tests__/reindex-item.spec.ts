@@ -312,7 +312,6 @@ it("enqueues a job to process the latest released episodes if the item is a show
           mediaItem: expect.objectContaining({
             id: indexedEpisode.id,
           }),
-          isRootItem: true,
         }),
         queueName: "process-media-item",
       }),
@@ -364,7 +363,6 @@ it("enqueues a job to process the latest released episodes if the item is a show
           mediaItem: expect.objectContaining({
             id: unreleasedEpisode.id,
           }),
-          isRootItem: true,
         }),
         queueName: "process-media-item",
       }),

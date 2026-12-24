@@ -77,6 +77,7 @@ async function persistSeason(
       "indexedAt",
       "scrapedAt",
       "scrapedTimes",
+      "searchStartedAt",
       "state",
     ],
   });
@@ -118,6 +119,7 @@ async function persistSeason(
         "indexedAt",
         "scrapedAt",
         "scrapedTimes",
+        "searchStartedAt",
         "state",
       ],
     });
@@ -220,6 +222,7 @@ export async function persistShowIndexerData(
         "failedScrapeAttempts",
         "scrapedAt",
         "scrapedTimes",
+        "searchStartedAt",
         "state",
       ],
     });
@@ -244,6 +247,7 @@ export async function persistShowIndexerData(
         "indexedAt",
         "scrapedAt",
         "scrapedTimes",
+        "searchStartedAt",
         "state",
       ],
     });

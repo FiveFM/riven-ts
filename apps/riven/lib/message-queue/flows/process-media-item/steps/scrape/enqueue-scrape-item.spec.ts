@@ -13,16 +13,9 @@ const it = baseIt.extend("parent", () => ({
 it("creates a scrape job that parses the results of a scrape job for each scraper plugin", async ({
   parent,
   mockFlowProcessorContext: { plugins },
-  overrideRuntimeSettings,
   indexedMovieContext: { indexedMovie },
   getFirstAddedFlowJob,
 }) => {
-  overrideRuntimeSettings({
-    general: { scraping: { maximumFailedAttempts: 5 } },
-  });
-
-  indexedMovie.failedScrapeAttempts = 2;
-
   await enqueueScrapeItem({
     item: indexedMovie,
     subscribers: plugins
@@ -30,7 +23,6 @@ it("creates a scrape job that parses the results of a scrape job for each scrape
       .map(({ config }) => config)
       .toArray(),
     parent,
-    isRootItem: true,
   });
 
   const node = getFirstAddedFlowJob();
@@ -42,8 +34,6 @@ it("creates a scrape job that parses the results of a scrape job for each scrape
     opts: {
       parent,
       continueParentOnFailure: true,
-      attempts: 3,
-      backoff: { type: "custom" },
     },
     children: [
       {
@@ -64,47 +54,14 @@ it("creates a scrape job that parses the results of a scrape job for each scrape
   });
 });
 
-it("attempts to scrape a child item once", async ({
+it("runs each search once, leaving the next one to the item's schedule", async ({
   parent,
   indexedMovieContext: { indexedMovie },
-  flowAddSpy,
+  getFirstAddedFlowJob,
 }) => {
-  await enqueueScrapeItem({
-    item: indexedMovie,
-    subscribers: [],
-    parent,
-    isRootItem: false,
-  });
+  await enqueueScrapeItem({ item: indexedMovie, subscribers: [], parent });
 
-  expect(flowAddSpy).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      opts: expect.objectContaining({ attempts: 1 }),
-    }),
-  );
-});
-
-it("does not scrape a root item that has no scrape attempts left", async ({
-  parent,
-  overrideRuntimeSettings,
-  indexedMovieContext: { indexedMovie },
-  flowAddSpy,
-}) => {
-  overrideRuntimeSettings({
-    general: { scraping: { maximumFailedAttempts: 5 } },
-  });
-
-  indexedMovie.failedScrapeAttempts = 5;
-
-  await expect(
-    enqueueScrapeItem({
-      item: indexedMovie,
-      subscribers: [],
-      parent,
-      isRootItem: true,
-    }),
-  ).resolves.toBeNull();
-
-  expect(flowAddSpy).not.toHaveBeenCalled();
+  expect(getFirstAddedFlowJob().opts?.attempts ?? 1).toBe(1);
 });
 
 it("tags every job with the media item", async ({
@@ -120,7 +77,6 @@ it("tags every job with the media item", async ({
       .map(({ config }) => config)
       .toArray(),
     parent,
-    isRootItem: true,
   });
 
   const contexts = walkFlowTree(getFirstAddedFlowJob())

@@ -181,7 +181,7 @@ describe("getSection", () => {
     expect(view.id).toBe("general");
     expect(view.title).toBe("General");
     expect(view.values).toMatchObject({
-      scraping: { maximumFailedAttempts: 10 },
+      scheduling: { scheduleOffsetMinutes: 30 },
     });
     expect(view.issues).toStrictEqual([]);
   });
@@ -453,24 +453,24 @@ describe("updateSection", () => {
 
     await expect(
       manager.updateSection("general", {
-        scraping: { maximumFailedAttempts: 11 },
+        scheduling: { scheduleOffsetMinutes: -1 },
       }),
     ).resolves.toStrictEqual([
       {
-        path: "scraping.maximumFailedAttempts",
+        path: "scheduling.scheduleOffsetMinutes",
         message: expect.any(String),
       },
     ]);
     await expect(
       manager.updateSection("general", {
-        scraping: { maximumFailedAttempts: 5 },
+        scheduling: { scheduleOffsetMinutes: 5 },
       }),
     ).resolves.toStrictEqual([]);
     await expect(
       services.settingsService.getStoredValues("riven"),
     ).resolves.toStrictEqual({
       enabledPlugins: ["test"],
-      maximumFailedAttempts: 5,
+      scheduleOffsetMinutes: 5,
     });
   });
 });
@@ -1184,7 +1184,7 @@ describe("ranking section", () => {
     expect(section.appliesImmediately).toBe(false);
 
     await manager.updateSection("general", {
-      scraping: { maximumFailedAttempts: 3 },
+      scheduling: { scheduleOffsetMinutes: 3 },
     });
 
     expect(manager.restartRequired).toBe(true);

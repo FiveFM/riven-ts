@@ -66,7 +66,6 @@ it("sets a failure policy on every child of a media-item flow", async ({
     item: indexedMovie,
     subscribers,
     parent,
-    isRootItem: true,
   });
   await enqueueDownloadItem({ item: scrapedMovie, opts: { parent } });
   await enqueueValidateTorrentFiles({

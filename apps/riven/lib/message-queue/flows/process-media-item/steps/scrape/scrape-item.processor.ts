@@ -6,7 +6,6 @@ import { NotFoundError } from "@mikro-orm/core";
 import { UnrecoverableError } from "bullmq";
 
 import { filterChildrenValues } from "#message-queue/utilities/filter-children-values.ts";
-import { getRuntimeSettings } from "#utilities/runtime-settings.ts";
 
 import { scrapeItemProcessorSchema } from "./scrape-item.schema.ts";
 
@@ -31,12 +30,6 @@ export const scrapeItemProcessor = scrapeItemProcessorSchema.implementAsync(
         parsedResults,
       );
 
-      if (item.state === "failed") {
-        throw new UnrecoverableError(
-          `Scraping failed for ${item.fullTitle} after ${item.failedScrapeAttempts.toString()}/${getRuntimeSettings().general.scraping.maximumFailedAttempts.toString()} attempts`,
-        );
-      }
-
       if (error) {
         throw error;
       }
@@ -59,6 +52,9 @@ export const scrapeItemProcessor = scrapeItemProcessorSchema.implementAsync(
 
       if (error instanceof MediaItemScrapeErrorNoStreamsFound) {
         sendEvent(error.payload);
+
+        // The next search is up to the item's schedule, not to retries of this job
+        throw new UnrecoverableError(error.message);
       }
 
       if (error instanceof NotFoundError) {

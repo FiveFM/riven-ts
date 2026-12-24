@@ -15,10 +15,9 @@ import { logger } from "#utilities/logger/logger.ts";
 import { processMediaItemProcessorSchema } from "./process-media-item.schema.ts";
 import { logShowCompletion } from "./steps/complete/log-show-completion.ts";
 import { enqueueDownloadItem } from "./steps/download/enqueue-download-item.ts";
-import { enqueueScrapeItem } from "./steps/scrape/enqueue-scrape-item.ts";
-import { validateDownload } from "./steps/validate-download/validate-download.ts";
-import { assertScrapeSucceeded } from "./steps/validate-scrape/assert-scrape-succeeded.ts";
+import { searchWhenDue } from "./steps/scrape/search-when-due.ts";
 import { assertMediaItemExists } from "./utilities/assert-media-item-exists.ts";
+import { didChildFail } from "./utilities/did-child-fail.ts";
 
 import type { ProcessMediaItemFlow } from "./process-media-item.schema.ts";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
@@ -26,6 +25,15 @@ import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-
 export type ProcessMediaItemJob = Parameters<
   ProcessMediaItemFlow["processor"]
 >[0]["job"];
+
+/** A failed attempt goes back to searching, which waits until the item's next search is due. */
+async function getNextStep(
+  job: ProcessMediaItemJob,
+  childQueue: Parameters<typeof didChildFail>[1],
+  nextStep: ProcessMediaItemFlow["input"]["step"],
+) {
+  return (await didChildFail(job, childQueue)) ? "scrape" : nextStep;
+}
 
 export const processMediaItemProcessor =
   processMediaItemProcessorSchema.implementAsync(
@@ -52,25 +60,19 @@ export const processMediaItemProcessor =
         while (job.data.step !== "complete") {
           switch (job.data.step) {
             case "scrape": {
-              const itemToScrape = await scraperService.getItemToScrape(
-                job.data.mediaItem.id,
-                job.data.mediaItem.type,
-              );
-
-              const scrapeItemJobNode = await enqueueScrapeItem({
-                item: itemToScrape,
+              const scrapeItemJobNode = await searchWhenDue({
+                job,
+                token,
+                scraperService,
                 subscribers: getPluginEventSubscribers(
                   "riven.media-item.scrape.requested",
                   plugins,
                 ),
                 parent,
-                isRootItem: job.data.isRootItem,
               });
 
-              if (scrapeItemJobNode === null) {
-                throw new UnrecoverableError(
-                  `${chalk.bold(itemToScrape.fullTitle)} has exhausted all scrape attempts and cannot be scraped again`,
-                );
+              if (!scrapeItemJobNode) {
+                return;
               }
 
               await job.updateData({
@@ -84,11 +86,9 @@ export const processMediaItemProcessor =
               break;
             }
             case "validate-scrape": {
-              await assertScrapeSucceeded(job);
-
               await job.updateData({
                 ...job.data,
-                step: "download",
+                step: await getNextStep(job, "scrape-item", "download"),
               });
 
               break;
@@ -114,7 +114,10 @@ export const processMediaItemProcessor =
               break;
             }
             case "validate-download": {
-              await validateDownload(job, token);
+              await job.updateData({
+                ...job.data,
+                step: await getNextStep(job, "download-item", "complete"),
+              });
 
               break;
             }

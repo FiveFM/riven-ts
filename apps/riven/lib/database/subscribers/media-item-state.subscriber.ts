@@ -340,11 +340,13 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
   ): Promise<boolean> {
     const nextState = await this.#computeNextState(entity, nextStatesMap);
 
+    // Also needed for a state that was set directly, as loading this item through its parent
+    // would otherwise show the parent the state that is still in the database
+    nextStatesMap.set(entity.id, nextState);
+
     if (nextState === entity.state) {
       return false;
     }
-
-    nextStatesMap.set(entity.id, nextState);
 
     if (changeSet) {
       changeSet.entity.state = nextState;
@@ -378,16 +380,6 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
 
     if (this.#determineFixedState(item)) {
       return item.state;
-    }
-
-    const { getRuntimeSettings } =
-      await import("#utilities/runtime-settings.ts");
-
-    if (
-      item.failedScrapeAttempts >=
-      getRuntimeSettings().general.scraping.maximumFailedAttempts
-    ) {
-      return "failed";
     }
 
     if (item instanceof Episode || item instanceof Movie) {

@@ -76,6 +76,13 @@ export abstract class MediaItem {
   @Property()
   public scrapedAt?: Date | null;
 
+  /**
+   * When Riven first searched for this item. The search schedule runs from this point,
+   * so clearing it (together with `scrapedAt`) starts a new schedule.
+   */
+  @Property()
+  public searchStartedAt?: Date | null;
+
   @Field(() => Number)
   @Property({ default: 0 })
   public scrapedTimes!: Opt<number>;
@@ -213,6 +220,7 @@ export abstract class MediaItem {
     this.failedScrapeAttempts = 0;
     this.scrapedTimes = 0;
     this.scrapedAt = null;
+    this.searchStartedAt = null;
 
     this.streams.removeAll();
     this.filesystemEntries.removeAll();

@@ -20,9 +20,7 @@ it("defaults the general settings to the previous core defaults", () => {
     scraping: {
       attemptUnknownDownloads: false,
       dubbedAnimeOnly: false,
-      maximumFailedAttempts: 10,
       preferSeasonPacks: false,
-      scrapeCooldownHours: [2, 6, 24],
     },
     scheduling: {
       scheduleOffsetMinutes: 30,
@@ -40,15 +38,4 @@ it("defaults the general settings to the previous core defaults", () => {
       metricsRetention: "TWO_WEEKS",
     },
   });
-});
-
-it("treats 0 maximum failed attempts as unlimited", () => {
-  const general = GeneralSettings.parse({
-    scraping: { maximumFailedAttempts: 0 },
-    scheduling: {},
-    logging: {},
-    queues: {},
-  });
-
-  expect(general.scraping.maximumFailedAttempts).toBe(Number.MAX_SAFE_INTEGER);
 });

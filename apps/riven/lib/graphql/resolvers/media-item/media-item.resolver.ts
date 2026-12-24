@@ -18,7 +18,6 @@ import { MediaItemUnion } from "@repo/util-plugin-sdk/dto/unions/media-item.unio
 
 import chalk from "chalk";
 import { camelCase } from "es-toolkit";
-import { DateTime } from "luxon";
 import assert from "node:assert";
 import {
   Arg,
@@ -35,6 +34,7 @@ import {
   Subscription,
 } from "type-graphql";
 
+import { getNextSearchAt } from "#database/services/scraper/utilities/get-next-search-at.ts";
 import { PaginationArgs } from "#graphql/args/pagination.args.ts";
 import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
 import { principalHasPermissions } from "#graphql/auth/principal-has-permissions.ts";
@@ -153,7 +153,6 @@ export class MediaItemResolver {
 
     await enqueueProcessMediaItem({
       id: item.id,
-      isRootItem: mediaItemService.rootItemTypes.has(item.type),
       fanOut: false,
     });
 
@@ -166,13 +165,34 @@ export class MediaItemResolver {
 
   @RequirePermissions(mediaItemActionPermissions.retry)
   @Mutation(() => MediaItemUnion)
-  public retryMediaItem(
+  public async retryMediaItem(
     @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
-  ) {
-    logger.warn(`[PLACEHOLDER]: Retrying media item with ID: ${mediaItemId}`);
+  ): Promise<MediaItem> {
+    const { item, restartedItems } =
+      await mediaItemService.restartSearch(mediaItemId);
 
-    return null;
+    if (restartedItems.length === 0) {
+      return item;
+    }
+
+    const { enqueueProcessMediaItem } =
+      await import("#message-queue/flows/process-media-item/enqueue-process-media-item.ts");
+
+    // Jobs that are waiting for the next search of the old schedule would block the new ones
+    for (const { id, type } of restartedItems) {
+      await clearDeduplicationJob(
+        "process-media-item",
+        `process-${type}-${id}`,
+      );
+    }
+
+    await enqueueProcessMediaItem({ id: item.id });
+
+    logger.info(`Searching for ${chalk.bold(item.fullTitle)} again.`);
+
+    return item;
   }
 
   @RequirePermissions(mediaItemActionPermissions.pause)
@@ -384,31 +404,13 @@ export class MediaItemResolver {
   @RequirePermissions({ instance: ["manage-settings"] })
   @FieldResolver(() => Date, { nullable: true })
   public async nextScrapeAttemptAt(@Root() mediaItem: MediaItem) {
-    const { flow } = await import("#message-queue/flows/producer.ts");
     const processorJobId = await this.processorJobId(mediaItem);
 
-    if (!processorJobId) {
+    if (!processorJobId || !mediaItem.searchStartedAt) {
       return null;
     }
 
-    const processorFlow = await flow.getFlow({
-      id: processorJobId,
-      queueName: "process-media-item",
-    });
-
-    const scrapeJob = processorFlow.children?.find(
-      ({ job }) => job.queueName === "scrape-item",
-    );
-
-    if (!scrapeJob) {
-      return null;
-    }
-
-    const baseTimestamp = DateTime.fromMillis(
-      scrapeJob.job.processedOn ?? scrapeJob.job.timestamp,
-    );
-
-    return baseTimestamp.plus({ milliseconds: scrapeJob.job.delay }).toJSDate();
+    return getNextSearchAt(mediaItem)?.toJSDate() ?? null;
   }
 
   @FieldResolver(() => [MediaItemAction.enum], {

@@ -142,3 +142,20 @@ it("resets a failed media item", async ({
 
   expect(resetMovie.state).toBe("indexed");
 });
+
+it("starts a new search schedule for a reset media item", async ({
+  em,
+  services,
+  completedMovieContext: { completedMovie },
+}) => {
+  completedMovie.searchStartedAt = new Date();
+
+  await em.flush();
+
+  await services.mediaItemService.resetMediaItem(completedMovie);
+
+  const resetMovie = await em.refreshOrFail(completedMovie);
+
+  expect(resetMovie.searchStartedAt).toBeNull();
+  expect(resetMovie.scrapedAt).toBeNull();
+});

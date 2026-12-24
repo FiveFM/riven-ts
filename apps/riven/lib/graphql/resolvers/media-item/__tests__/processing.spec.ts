@@ -1,7 +1,7 @@
 import { MediaEntry, Movie } from "@repo/util-plugin-sdk/dto/entities";
 
 import { gql } from "@apollo/client";
-import { Duration } from "luxon";
+import { DateTime, Duration } from "luxon";
 import { expect } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
@@ -12,6 +12,8 @@ import type {
   MediaItemResolverSpecGetProcessingQueryVariables,
   MediaItemResolverSpecResetMutation,
   MediaItemResolverSpecResetMutationVariables,
+  MediaItemResolverSpecRetryMutation,
+  MediaItemResolverSpecRetryMutationVariables,
 } from "./processing.spec.typegen.ts";
 import type { TypedDocumentNode } from "@apollo/client";
 
@@ -37,6 +39,20 @@ const RESET_MEDIA_ITEM: TypedDocumentNode<
     resetMediaItem(mediaItemId: $mediaItemId) {
       ... on MediaItem {
         id
+      }
+    }
+  }
+`;
+
+const RETRY_MEDIA_ITEM: TypedDocumentNode<
+  MediaItemResolverSpecRetryMutation,
+  MediaItemResolverSpecRetryMutationVariables
+> = gql`
+  mutation MediaItemResolverSpecRetry($mediaItemId: ID!) {
+    retryMediaItem(mediaItemId: $mediaItemId) {
+      ... on MediaItem {
+        id
+        state
       }
     }
   }
@@ -117,29 +133,33 @@ it("processing fields are empty when the item is not being processed", async ({
   });
 });
 
-it("processing fields resolve the processor job and when its scrape job is next attempted", async ({
+it("processing fields resolve the processor job and when the item is next searched for", async ({
+  em,
   gqlContext,
   gqlServer,
   indexedMovieContext: { indexedMovie },
 }) => {
   createQueue("process-media-item");
-  createQueue("scrape-item");
 
   const { flow } = await import("#message-queue/flows/producer.ts");
-  const delay = Duration.fromObject({ hours: 2 }).toMillis();
+  const lastSearchAt = DateTime.utc().startOf("second");
 
-  const { job, children } = await flow.add({
+  await em.nativeUpdate(
+    Movie,
+    { id: indexedMovie.id },
+    {
+      searchStartedAt: lastSearchAt.toJSDate(),
+      scrapedAt: lastSearchAt.toJSDate(),
+    },
+  );
+
+  const { job } = await flow.add({
     name: "process",
     queueName: "process-media-item",
     opts: {
       deduplication: { id: `process-movie-${indexedMovie.id}` },
     },
-    children: [{ name: "scrape", queueName: "scrape-item", opts: { delay } }],
   });
-
-  const [scrapeJob] = children ?? [];
-
-  expect.assert(scrapeJob);
 
   const { body } = await gqlServer.executeOperation<
     MediaItemResolverSpecGetProcessingQuery,
@@ -153,8 +173,59 @@ it("processing fields resolve the processor job and when its scrape job is next 
   expect(body.singleResult.errors).toBeUndefined();
   expect({ ...body.singleResult.data?.mediaItemById }).toStrictEqual({
     processorJobId: job.id,
-    nextScrapeAttemptAt: new Date(
-      scrapeJob.job.timestamp + delay,
-    ).toISOString(),
+    nextScrapeAttemptAt: lastSearchAt
+      .plus({ hours: 1 })
+      .toJSDate()
+      .toISOString(),
   });
+});
+
+it("retryMediaItem searches for a failed item again without waiting for its old job", async ({
+  em,
+  gqlContext,
+  gqlServer,
+  indexedMovieContext: { indexedMovie },
+}) => {
+  const queue = createQueue("process-media-item");
+  const { flow } = await import("#message-queue/flows/producer.ts");
+  const deduplicationId = `process-movie-${indexedMovie.id}`;
+
+  await em.nativeUpdate(
+    Movie,
+    { id: indexedMovie.id },
+    {
+      state: "failed",
+      searchStartedAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
+      scrapedAt: DateTime.utc().minus({ days: 1 }).toJSDate(),
+    },
+  );
+
+  const { job: oldJob } = await flow.add({
+    name: "process",
+    queueName: "process-media-item",
+    opts: {
+      delay: Duration.fromObject({ days: 1 }).toMillis(),
+      deduplication: { id: deduplicationId },
+    },
+  });
+
+  const { body } = await gqlServer.executeOperation<
+    MediaItemResolverSpecRetryMutation,
+    MediaItemResolverSpecRetryMutationVariables
+  >(
+    { query: RETRY_MEDIA_ITEM, variables: { mediaItemId: indexedMovie.id } },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data?.retryMediaItem).toMatchObject({
+    id: indexedMovie.id,
+    state: "indexed",
+  });
+
+  const jobId = await queue.getDeduplicationJobId(deduplicationId);
+
+  expect(jobId).toStrictEqual(expect.any(String));
+  expect(jobId).not.toBe(oldJob.id);
 });

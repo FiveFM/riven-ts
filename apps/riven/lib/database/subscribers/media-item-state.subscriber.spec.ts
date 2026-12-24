@@ -111,7 +111,7 @@ describe("onFlush", () => {
       expect(movie.state).toBe("paused");
     });
 
-    it("sets a released movie with too many failed scrape attempts to failed", async ({
+    it("does not give up on a movie because of its failed scrape attempts", async ({
       factories: { movieFactory },
     }) => {
       const movie = await movieFactory.createOne({
@@ -120,7 +120,7 @@ describe("onFlush", () => {
         indexedAt: indexedAt.toJSDate(),
       });
 
-      expect(movie.state).toBe("failed");
+      expect(movie.state).toBe("indexed");
     });
 
     it("sets a released movie with a media filesystem entry to completed", async ({

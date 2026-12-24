@@ -142,7 +142,6 @@ it('enqueues a media item processor job in the "scrape" step for each partially 
                   id: incompleteItem.id,
                 }),
                 step: "scrape",
-                isRootItem: true,
               }),
             }),
           ]),
@@ -152,7 +151,7 @@ it('enqueues a media item processor job in the "scrape" step for each partially 
   }
 });
 
-it('enqueues a media item processor job in the "download" step for each incomplete scraped media item', async ({
+it('enqueues a media item processor job in the "scrape" step for each incomplete scraped media item, so its schedule applies', async ({
   spyOnAddBulk,
   actor,
   seeders: { seedScrapedMovie },
@@ -175,7 +174,7 @@ it('enqueues a media item processor job in the "download" step for each incomple
               mediaItem: expect.objectContaining({
                 id: movie.id,
               }),
-              step: "download",
+              step: "scrape",
             }),
           }),
         ]),

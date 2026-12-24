@@ -17,6 +17,7 @@ import { BaseService } from "#database/services/core/base-service.ts";
 import { getRuntimeSettings } from "#utilities/runtime-settings.ts";
 
 import { resetMediaItem } from "./utilities/reset-media-item.ts";
+import { restartSearch } from "./utilities/restart-search.ts";
 
 import type { FindOneOrFailOptions } from "@mikro-orm/core";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
@@ -30,15 +31,6 @@ interface EpisodePosition {
 }
 
 export class MediaItemService extends BaseService {
-  public get rootItemTypes() {
-    return new Set<MediaItemType>([
-      "movie",
-      getRuntimeSettings().general.scraping.preferSeasonPacks
-        ? "season"
-        : "show",
-    ]);
-  }
-
   #shouldFanOut(item: MediaItem) {
     if (item instanceof Movie || item instanceof Episode) {
       // No fan-out necessary for movies or individual episodes,
@@ -149,6 +141,12 @@ export class MediaItemService extends BaseService {
   @Transactional()
   public async resetMediaItem(target: MediaItem) {
     return resetMediaItem(this.em, target);
+  }
+
+  @EnsureRequestContext()
+  @Transactional()
+  public async restartSearch(id: UUID) {
+    return restartSearch(this.em, id);
   }
 
   @EnsureRequestContext()

@@ -38,7 +38,7 @@ it("throws an UnrecoverableError if the item cannot be found", async ({
   );
 });
 
-it("throws a MediaItemScrapeErrorNoStreamsFound error if no streams are found", async ({
+it("does not retry on its own if no streams are found", async ({
   createMockJob,
   mockSentryScope,
   seeders: { seedIndexedMovie },
@@ -62,7 +62,11 @@ it("throws a MediaItemScrapeErrorNoStreamsFound error if no streams are found", 
         plugins: new Map(),
       },
     ),
-  ).rejects.toThrow(/no streams returned from scrapers/iu);
+  ).rejects.toSatisfy(
+    (error) =>
+      error instanceof UnrecoverableError &&
+      /no streams returned from scrapers/iu.test(error.message),
+  );
 });
 
 it("sends a 'riven.media-item.scrape.error.no-streams-found' event if no streams are found", async ({
@@ -98,42 +102,6 @@ it("sends a 'riven.media-item.scrape.error.no-streams-found' event if no streams
     error: expect.any(Error),
     item: expect.any(Movie),
   });
-});
-
-it("throws an UnrecoverableError if the item exceeds the maximum failed attempts", async ({
-  createMockJob,
-  mockSentryScope,
-  overrideRuntimeSettings,
-  seeders: { seedIndexedMovie },
-  services,
-}) => {
-  overrideRuntimeSettings({
-    general: { scraping: { maximumFailedAttempts: 1 } },
-  });
-
-  const indexedMovie = await seedIndexedMovie();
-
-  const job = await createMockJob({ id: indexedMovie.movie.id });
-
-  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
-
-  await expect(async () =>
-    scrapeItemProcessor(
-      {
-        job,
-        scope: mockSentryScope,
-      },
-      {
-        sendEvent: vi.fn<MainRunnerMachineIntake>(),
-        services,
-        plugins: new Map(),
-      },
-    ),
-  ).rejects.toThrow(
-    new UnrecoverableError(
-      `Scraping failed for ${indexedMovie.movie.fullTitle} after 1/1 attempts`,
-    ),
-  );
 });
 
 it('sends a "riven.media-item.scrape.success" event with the updated item if the scrape is successful', async ({
