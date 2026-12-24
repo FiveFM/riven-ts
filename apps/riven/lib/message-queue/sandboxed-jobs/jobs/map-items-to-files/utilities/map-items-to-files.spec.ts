@@ -164,6 +164,31 @@ it("handles absolute season numbering", () => {
   });
 });
 
+it("maps specials and episode zero by their season", () => {
+  const files = ["S00E00", "S00E05", "S01E00"].map((number) => ({
+    name: `Breaking Bad ${number}.mkv`,
+    path: `/Breaking Bad ${number}.mkv`,
+    size: 1024,
+  }));
+
+  expect(mapItemsToFiles(files)).toStrictEqual({
+    movies: {},
+    episodes: { "0:0": files[0], "0:5": files[1], "1:0": files[2] },
+  });
+});
+
+it("skips an absolute episode zero", () => {
+  const result = mapItemsToFiles([
+    {
+      name: "[Group] Naruto - 00 [1080p].mkv",
+      path: "/[Group] Naruto - 00 [1080p].mkv",
+      size: 1024,
+    },
+  ]);
+
+  expect(result).toStrictEqual({ movies: {}, episodes: {} });
+});
+
 it("returns empty result for empty input", () => {
   const result = mapItemsToFiles([]);
 

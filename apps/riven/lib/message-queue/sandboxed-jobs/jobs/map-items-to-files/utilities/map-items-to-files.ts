@@ -42,12 +42,22 @@ export function mapItemsToFiles(items: DebridFile[]) {
         continue;
       }
 
-      const seasonNumber = parseData.seasons[0] ?? "abs";
+      const [seasonNumber] = parseData.seasons;
       const [episodeNumber] = parseData.episodes;
 
-      assert.ok(episodeNumber, "Episode number is required for show files");
+      assert.ok(
+        episodeNumber !== undefined,
+        "Episode number is required for show files",
+      );
 
-      const key = `${seasonNumber.toString()}:${episodeNumber.toString()}`;
+      // Episodes without a known absolute number are stored with 0,
+      // so an absolute episode 0 would match every one of them.
+      assert.ok(
+        episodeNumber > 0 || seasonNumber !== undefined,
+        "Episode 0 requires a season number",
+      );
+
+      const key = `${(seasonNumber ?? "abs").toString()}:${episodeNumber.toString()}`;
 
       acc.episodes[key] = file;
     } catch (error) {
