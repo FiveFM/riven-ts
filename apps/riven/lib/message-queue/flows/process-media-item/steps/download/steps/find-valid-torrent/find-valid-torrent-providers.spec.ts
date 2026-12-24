@@ -478,3 +478,39 @@ it("delays retrying until the earliest rate limit across every info hash lifts",
   expect(delayUntil).toBeLessThan(earliest + 120_000);
   expect(job.data.failedInfoHashes).toStrictEqual([]);
 });
+
+it("checks availability again for a new attempt with the same ranked streams", async ({
+  createMockJob,
+  mockFlowProcessorContext,
+  mockSentryScope,
+  torrentFile,
+  setup: { cacheCheck, download, infoHash, job, mockProviderList },
+}) => {
+  mockProviderList({ providers: ["alpha"], rateLimitedProviders: {} });
+  cacheCheck
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ [infoHash]: [torrentFile] });
+
+  const retry = await createMockJob({ ...job.data });
+
+  vi.spyOn(retry, "getChildrenValues").mockResolvedValue(
+    await job.getChildrenValues(),
+  );
+
+  await expect(
+    findValidTorrentProcessor(
+      { job, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toBeNull();
+
+  await expect(
+    findValidTorrentProcessor(
+      { job: retry, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toMatchObject({ result: { infoHash, provider: "alpha" } });
+
+  expect(cacheCheck).toHaveBeenCalledTimes(2);
+  expect(download).toHaveBeenCalledOnce();
+});

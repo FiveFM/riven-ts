@@ -4,17 +4,15 @@ import { DateTime } from "luxon";
 
 import { logger } from "#utilities/logger/logger.ts";
 
+import { didChildFail } from "../../utilities/did-child-fail.ts";
+
 import type { ProcessMediaItemJob } from "#message-queue/flows/process-media-item/process-media-item.processor.ts";
 
 export async function validateDownload(
   job: ProcessMediaItemJob,
   token: string,
 ) {
-  const { ignored = 0 } = await job.getDependenciesCount({
-    ignored: true,
-  });
-
-  if (ignored === 0) {
+  if (!(await didChildFail(job, "download-item"))) {
     await job.updateData({
       ...job.data,
       step: "complete",

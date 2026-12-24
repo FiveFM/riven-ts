@@ -27,13 +27,26 @@ const it = baseIt
           mockFlowProcessorContext,
         ),
   )
+  .extend("childJob", async ({ createMockJob, flowAddSpy }) => {
+    const child = await createMockJob({});
+
+    flowAddSpy.mockResolvedValue({ job: child });
+
+    return child;
+  })
   .extend(
     "createProcessorJob",
     ({ createMockJob }) =>
       async (
         item: Pick<MediaItem, "id" | "type" | "fullTitle">,
         data: Partial<ProcessMediaItemFlow["input"]>,
-        { ignoredChildren = 0, hasPendingChildren = false } = {},
+        {
+          ignoredChildren = {},
+          hasPendingChildren = false,
+        }: {
+          ignoredChildren?: Record<string, string>;
+          hasPendingChildren?: boolean;
+        } = {},
       ) => {
         const job = await createMockJob<ProcessMediaItemFlow["input"]>({
           step: "scrape",
@@ -54,9 +67,9 @@ const it = baseIt
         vi.spyOn(job, "moveToWaitingChildren").mockResolvedValue(
           hasPendingChildren,
         );
-        vi.spyOn(job, "getDependenciesCount").mockResolvedValue({
-          ignored: ignoredChildren,
-        });
+        vi.spyOn(job, "getIgnoredChildrenFailures").mockResolvedValue(
+          ignoredChildren,
+        );
         vi.spyOn(job, "moveToDelayed").mockResolvedValue();
 
         return job;
@@ -64,6 +77,7 @@ const it = baseIt
   );
 
 it("enqueues the item for scraping and waits for the scrape to finish", async ({
+  childJob,
   createProcessorJob,
   processJob,
   indexedMovieContext: { indexedMovie },
@@ -87,6 +101,7 @@ it("enqueues the item for scraping and waits for the scrape to finish", async ({
     }),
   );
   expect(job.data.step).toBe("validate-scrape");
+  expect(job.data.childJobId).toBe(childJob.id);
 });
 
 it("fails without scraping an item that has exhausted its scrape attempts", async ({
@@ -124,6 +139,7 @@ it("fails without scraping an item that has exhausted its scrape attempts", asyn
 });
 
 it("enqueues the item for downloading after a successful scrape", async ({
+  childJob,
   createProcessorJob,
   processJob,
   scrapedMovieContext: { scrapedMovie },
@@ -139,15 +155,20 @@ it("enqueues the item for downloading after a successful scrape", async ({
 
   expect(enqueuedQueues(flowAddSpy)).toStrictEqual(["download-item"]);
   expect(job.data.step).toBe("validate-download");
+  expect(job.data.childJobId).toBe(childJob.id);
 });
 
 it.for([
-  { isRootItem: true, error: "failed to scrape after all attempts" },
-  { isRootItem: false, error: "failed to scrape" },
+  {
+    isRootItem: true,
+    childJobId: "scrape",
+    error: "failed to scrape after all attempts",
+  },
+  { isRootItem: false, childJobId: undefined, error: "failed to scrape" },
 ])(
   "fails when scraping failed (root item: $isRootItem)",
   async (
-    { isRootItem, error },
+    { isRootItem, childJobId, error },
     {
       createProcessorJob,
       processJob,
@@ -157,8 +178,8 @@ it.for([
   ) => {
     const job = await createProcessorJob(
       indexedMovie,
-      { step: "validate-scrape", isRootItem },
-      { ignoredChildren: 1 },
+      { step: "validate-scrape", isRootItem, childJobId },
+      { ignoredChildren: { "bull:scrape-item:scrape": "No streams" } },
     );
 
     await expect(processJob(job)).rejects.toThrow(
@@ -168,6 +189,62 @@ it.for([
     expect(flowAddSpy).not.toHaveBeenCalled();
   },
 );
+
+it.for(["new-scrape", undefined])(
+  "retries the download after a successful re-scrape despite the previous download failure (child ID: %s)",
+  async (
+    childJobId,
+    {
+      childJob,
+      createProcessorJob,
+      processJob,
+      scrapedMovieContext: { scrapedMovie },
+      flowAddSpy,
+    },
+  ) => {
+    const job = await createProcessorJob(
+      scrapedMovie,
+      { step: "validate-scrape", childJobId },
+      {
+        ignoredChildren: {
+          "bull:download-item:old-download": "No valid torrent",
+        },
+        hasPendingChildren: true,
+      },
+    );
+
+    await expect(processJob(job)).rejects.toBeInstanceOf(WaitingChildrenError);
+
+    expect(enqueuedQueues(flowAddSpy)).toStrictEqual(["download-item"]);
+    expect(job.data.childJobId).toBe(childJob.id);
+  },
+);
+
+it("completes a successful download retry despite the previous download failure", async ({
+  createProcessorJob,
+  processJob,
+  completedMovieContext: { completedMovie },
+  services,
+}) => {
+  vi.spyOn(
+    services.postProcessingService,
+    "itemRequiresPostProcessing",
+  ).mockReturnValue(false);
+
+  const job = await createProcessorJob(
+    completedMovie,
+    { step: "validate-download", childJobId: "new-download" },
+    {
+      ignoredChildren: {
+        "bull:download-item:old-download": "No valid torrent",
+      },
+    },
+  );
+
+  await expect(processJob(job)).resolves.toBeUndefined();
+
+  expect(job.data.step).toBe("complete");
+});
 
 it("schedules another scrape 30 minutes after a failed download", async ({
   createProcessorJob,
@@ -181,8 +258,8 @@ it("schedules another scrape 30 minutes after a failed download", async ({
 
   const job = await createProcessorJob(
     scrapedMovie,
-    { step: "validate-download" },
-    { ignoredChildren: 1 },
+    { step: "validate-download", childJobId: "download" },
+    { ignoredChildren: { "bull:download-item:download": "No valid torrent" } },
   );
 
   const moveToDelayedSpy = vi.spyOn(job, "moveToDelayed");

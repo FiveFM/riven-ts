@@ -76,6 +76,7 @@ export const processMediaItemProcessor =
               await job.updateData({
                 ...job.data,
                 step: "validate-scrape",
+                childJobId: scrapeItemJobNode.job.id,
               });
 
               await maybeWaitForChildren(job, token);
@@ -97,7 +98,7 @@ export const processMediaItemProcessor =
                 job.data.mediaItem.id,
               );
 
-              await enqueueDownloadItem({
+              const downloadItemJobNode = await enqueueDownloadItem({
                 item: itemToDownload,
                 opts: { parent },
               });
@@ -105,6 +106,7 @@ export const processMediaItemProcessor =
               await job.updateData({
                 ...job.data,
                 step: "validate-download",
+                childJobId: downloadItemJobNode.job.id,
               });
 
               await maybeWaitForChildren(job, token);

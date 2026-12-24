@@ -24,7 +24,8 @@ export async function getCachedTorrentFiles(
     pluginName,
     { infoHashes, provider },
     {
-      jobId: `${infoHashes.join(",")}-cache-check-${pluginName}-${provider ?? ""}`,
+      // Share the batch across hashes within this attempt, never across retries.
+      jobId: `${parent.id}-cache-check-${pluginName}-${provider ?? ""}`,
       removeDependencyOnFailure: true,
       parent,
     },

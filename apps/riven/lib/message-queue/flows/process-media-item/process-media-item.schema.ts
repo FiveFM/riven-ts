@@ -17,6 +17,7 @@ export const ProcessMediaItemFlow = createFlowSchema("process-media-item", {
       "validate-download",
       "complete",
     ]),
+    childJobId: z.string().optional(),
     mediaItem: z.object({
       id: UUID,
       type: MediaItemType,
