@@ -14,6 +14,7 @@ import assert from "node:assert";
 
 import { getValidationErrorMessage } from "#database/services/core/utilities/get-validation-error-message.ts";
 
+import { forgetSearchOfReplacedEpisode } from "./forget-search-of-replaced-episode.ts";
 import { reopenFailedParents } from "./reopen-failed-parents.ts";
 
 import type { EntityManager } from "@mikro-orm/core";
@@ -89,6 +90,13 @@ async function persistSeason(
       ({ number }) => number === episode.number,
     );
 
+    // Saving the episode also updates the existing one, so keep what it was
+    const previousEpisode = existingEpisode && {
+      title: existingEpisode.title,
+      releaseDate: existingEpisode.releaseDate,
+      searchStartedAt: existingEpisode.searchStartedAt ?? null,
+    };
+
     const episodeEntry = em.create(Episode, {
       title: episode.title,
       fullTitle: `${seasonEntry.fullTitle}E${episode.number.toString().padStart(2, "0")} - ${episode.title}`,
@@ -125,6 +133,10 @@ async function persistSeason(
         "state",
       ],
     });
+
+    if (previousEpisode) {
+      await forgetSearchOfReplacedEpisode(em, previousEpisode, episodeEntry);
+    }
   }
 }
 
