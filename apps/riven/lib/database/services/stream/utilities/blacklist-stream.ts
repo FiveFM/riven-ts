@@ -1,5 +1,4 @@
-import { BlacklistedStream } from "@repo/util-plugin-sdk/dto/entities";
-
+import { addBlacklistRecords } from "./add-blacklist-records.ts";
 import { findCommonBlacklistItems } from "./find-common-blacklist-items.ts";
 import { lockItemsUsingStream } from "./lock-items-using-stream.ts";
 
@@ -30,34 +29,7 @@ export async function blacklistStream(
     provider,
   );
 
-  const existingRecords = await em.find(
-    BlacklistedStream,
-    {
-      mediaItem: { $in: itemsToBlacklist.map((item) => item.id) },
-      stream: infoHash,
-      plugin,
-      provider,
-    },
-    // A tracked record without a provider has an incomplete primary key, so the next flush would insert it again
-    { disableIdentityMap: true },
-  );
-
-  const alreadyBlacklistedIds = new Set(
-    existingRecords.map((record) => record.mediaItem.id),
-  );
-
-  for (const item of itemsToBlacklist) {
-    if (alreadyBlacklistedIds.has(item.id)) {
-      continue;
-    }
-
-    em.create(BlacklistedStream, {
-      mediaItem: item,
-      stream: infoHash,
-      plugin,
-      provider,
-    });
-  }
+  await addBlacklistRecords(em, itemsToBlacklist, infoHash, plugin, provider);
 
   return {
     blacklistedItems: itemsToBlacklist,

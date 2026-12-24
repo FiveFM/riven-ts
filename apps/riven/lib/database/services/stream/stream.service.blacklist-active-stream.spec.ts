@@ -223,3 +223,49 @@ it("leaves an item alone if its stream has been replaced since it was loaded", a
     em.fork().findOneOrFail(Movie, completedMovie.id),
   ).resolves.toMatchObject({ activeStream: { infoHash: newStream.infoHash } });
 });
+
+it("stops a season or show download from bringing back a stream that died for its only episode using it", async ({
+  em,
+  services: { streamService },
+  completedShowContext: {
+    completedShow,
+    seasons: [season],
+    streams: [deadStream, otherStream],
+  },
+}) => {
+  expect.assert(season);
+  expect.assert(deadStream);
+  expect.assert(otherStream);
+
+  const [episode, ...otherEpisodes] = await completedShow.episodes.loadItems();
+
+  expect.assert(episode);
+
+  for (const otherEpisode of otherEpisodes) {
+    em.persist(otherEpisode).assign(otherEpisode, {
+      activeStream: ref(otherStream),
+    });
+  }
+
+  await em.flush();
+
+  const { blacklistedItems } = await streamService.blacklistActiveStream({
+    mediaItem: episode,
+    provider: "test-provider",
+    plugin: "test-plugin",
+  });
+
+  for (const mediaItem of [episode, season, completedShow]) {
+    await expect(
+      streamService.isStreamBlacklisted({
+        mediaItem,
+        stream: deadStream.infoHash,
+        plugin: "test-plugin",
+        provider: "test-provider",
+      }),
+    ).resolves.toBe(true);
+  }
+
+  // Only the episode lost its file, so its season and show must not be reset and searched for again
+  expect(blacklistedItems.map((item) => item.id)).toStrictEqual([episode.id]);
+});

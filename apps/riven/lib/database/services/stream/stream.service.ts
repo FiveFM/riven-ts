@@ -1,5 +1,6 @@
 import {
   BlacklistedStream,
+  Episode,
   MediaEntry,
   MediaItem,
 } from "@repo/util-plugin-sdk/dto/entities";
@@ -14,6 +15,7 @@ import assert from "node:assert";
 import { BaseService } from "#database/services/core/base-service.ts";
 import { redisCache } from "#utilities/redis-cache.ts";
 
+import { addBlacklistRecords } from "./utilities/add-blacklist-records.ts";
 import { blacklistStream } from "./utilities/blacklist-stream.ts";
 import { calculateItemsToReprocess } from "./utilities/calculate-items-to-reprocess.ts";
 import { isFatalStatusCode } from "./utilities/is-fatal-status-code.ts";
@@ -100,6 +102,27 @@ export class StreamService extends BaseService {
       plugin,
       provider,
     );
+
+    const blacklistedItem = result.blacklistedItems.find(
+      ({ id }) => id === mediaItem.id,
+    );
+
+    if (blacklistedItem instanceof Episode) {
+      // Otherwise a season or show download could pick the same dead stream for this episode over and over.
+      // Its season and show are not reset, as their other episodes may be fine.
+      const parentItems = [
+        await blacklistedItem.season.loadOrFail(),
+        await blacklistedItem.getShow(),
+      ].filter((item) => !result.blacklistedItems.includes(item));
+
+      await addBlacklistRecords(
+        this.em,
+        parentItems,
+        activeStream.infoHash,
+        plugin,
+        provider,
+      );
+    }
 
     for (const item of result.blacklistedItems) {
       item.reset();
