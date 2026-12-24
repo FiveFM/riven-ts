@@ -7,6 +7,16 @@ This fork tracks selected changes from [Riven TS](https://github.com/rivenmedia/
 - SubDL maps Dutch subtitles to the language code `nl`.
 - Set `RIVEN_PREFER_AUDIO=true` to prefer English releases, Japanese then English for anime, and 4K HDR within each language tier. Unlabelled releases remain eligible as a fallback. Explicitly tagged releases with only other languages are skipped. These are filename hints.
 - The image includes optional Plex track and sign-in helpers at `/opt/tracks.mjs` and `/opt/plex-login.mjs`. They run as separate services only when configured. The track helper stores its progress in `/state` and prefers Dutch subtitles. The sign-in helper requires an HTTPS origin and shares the application's network namespace.
+- Missing items are searched for hourly on the first day, every 6 hours for a week and daily up to 30 days, then marked as failed. Restarts never add searches. This replaces upstream's maximum failed attempts and scrape cooldown settings.
+
+## Upstream pull requests
+
+Reviewed on 2026-12-24, before upstream merged any of them. Expect conflicts here if it does.
+
+- [#441](https://github.com/rivenmedia/riven-ts/pull/441) and [#442](https://github.com/rivenmedia/riven-ts/pull/442) are included, with extra fixes for episode 0, simultaneous blacklisting and dead season packs.
+- [#443](https://github.com/rivenmedia/riven-ts/pull/443) is solved differently, as the attempt limit it moves no longer exists here.
+- [#444](https://github.com/rivenmedia/riven-ts/pull/444) is included without `clearCompletedItemJobs`, which can remove jobs that are still needed.
+- [#439](https://github.com/rivenmedia/riven-ts/pull/439) is left out. Its numbering source rarely differs from TVDB, and can match specials to the wrong file when it does.
 
 ## Updating
 
