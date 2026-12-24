@@ -1,6 +1,7 @@
 import { BlacklistedStream } from "@repo/util-plugin-sdk/dto/entities";
 
 import { findCommonBlacklistItems } from "./find-common-blacklist-items.ts";
+import { lockItemsUsingStream } from "./lock-items-using-stream.ts";
 
 import type { EntityManager } from "@mikro-orm/core";
 import type { UUID } from "node:crypto";
@@ -18,6 +19,9 @@ export async function blacklistStream(
   plugin: string,
   provider: string | null,
 ) {
+  // Without this, another job could add the same records after they were looked up
+  await lockItemsUsingStream(em, mediaItemId, infoHash);
+
   const itemsToBlacklist = await findCommonBlacklistItems(
     em,
     mediaItemId,

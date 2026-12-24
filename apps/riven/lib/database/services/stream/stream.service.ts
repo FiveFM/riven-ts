@@ -17,6 +17,7 @@ import { redisCache } from "#utilities/redis-cache.ts";
 import { blacklistStream } from "./utilities/blacklist-stream.ts";
 import { calculateItemsToReprocess } from "./utilities/calculate-items-to-reprocess.ts";
 import { isFatalStatusCode } from "./utilities/is-fatal-status-code.ts";
+import { lockItemsUsingStream } from "./utilities/lock-items-using-stream.ts";
 
 import type { FilterObject } from "@mikro-orm/core";
 import type { UUID } from "node:crypto";
@@ -78,6 +79,8 @@ export class StreamService extends BaseService {
       activeStream,
       `${mediaItem.fullTitle} does not have an active stream to blacklist`,
     );
+
+    await lockItemsUsingStream(this.em, mediaItem.id, activeStream.infoHash);
 
     // Files of the same dead torrent are often opened together, so another job may have reset the item since it was
     // loaded. Resetting it again would remove its replacement and queue another download.
