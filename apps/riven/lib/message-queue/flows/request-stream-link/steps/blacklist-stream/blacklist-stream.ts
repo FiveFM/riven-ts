@@ -1,6 +1,7 @@
 import { UnrecoverableError } from "bullmq";
 import chalk from "chalk";
 
+import { clearProcessingJobs } from "#message-queue/flows/process-item-request/utilities/clear-processing-jobs.ts";
 import { enqueueProcessMediaItem } from "#message-queue/flows/process-media-item/enqueue-process-media-item.ts";
 import { logger } from "#utilities/logger/logger.ts";
 
@@ -33,6 +34,9 @@ export async function blacklistStream({
     const itemsToReprocess = await streamService.calculateItemsToReprocess(
       new Set(blacklistedItems),
     );
+
+    // A job that still waits for the next search of the old schedule would block the new one
+    await clearProcessingJobs([...itemsToReprocess]);
 
     for (const item of itemsToReprocess) {
       await enqueueProcessMediaItem({ id: item.id });

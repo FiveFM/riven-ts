@@ -2,12 +2,13 @@ import { BlacklistedStream } from "@repo/util-plugin-sdk/dto/entities";
 import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 
 import { NotFoundError } from "@mikro-orm/core";
-import { DateTime } from "luxon";
+import { DateTime, Duration } from "luxon";
 import { expect, vi } from "vitest";
 
 import { it as baseIt } from "#__tests__/test-context.ts";
 import { ProcessMediaItemFlow } from "#message-queue/flows/process-media-item/process-media-item.schema.ts";
 import { flow } from "#message-queue/flows/producer.ts";
+import { createQueue } from "#message-queue/utilities/create-queue.ts";
 import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 
 import { enqueueRequestStreamLink } from "./enqueue-request-stream-link.ts";
@@ -21,6 +22,7 @@ const it = baseIt.extend("spyOnAddBulk", () => () => vi.spyOn(flow, "addBulk"));
 
 it.beforeEach(({ createFlowWorker }) => {
   createFlowWorker(RequestStreamLinkFlow, requestStreamLinkProcessor);
+  createQueue(ProcessMediaItemFlow.shape.name.value);
 });
 
 it("returns the cached stream link for the media entry if one already exists", async ({
@@ -554,6 +556,56 @@ it("deletes the media entry if the stream link response indicates a dead link", 
       fields: ["streamPermalink"],
     }),
   ).rejects.toThrow(NotFoundError);
+});
+
+it("replaces a job that still waits for the next search of an item whose torrent turned out to be dead", async ({
+  completedShowContext: { completedShow, seasons, episodes },
+  createPluginWorker,
+}) => {
+  const [episode] = episodes;
+
+  expect.assert(episode);
+
+  const [mediaEntry] = await episode.getMediaEntries();
+
+  expect.assert(mediaEntry);
+
+  createPluginWorker(
+    "riven.media-item.stream-link.requested",
+    mediaEntry.plugin,
+    async () =>
+      Promise.resolve({
+        success: false,
+        statusCode: StatusCodes.UNAVAILABLE_FOR_LEGAL_REASONS,
+      }),
+  );
+
+  const queue = createQueue(ProcessMediaItemFlow.shape.name.value);
+
+  // The items were completed by each other's jobs, while their own waited for the next search
+  for (const { id, type, fullTitle } of [
+    completedShow,
+    ...seasons,
+    ...episodes,
+  ]) {
+    await queue.add(
+      fullTitle,
+      {},
+      {
+        delay: Duration.fromObject({ days: 1 }).toMillis(),
+        deduplication: { id: `process-${type}-${id}` },
+      },
+    );
+  }
+
+  const { job } = await enqueueRequestStreamLink({
+    mediaEntryId: mediaEntry.id,
+    mediaItemTitle: episode.fullTitle,
+  });
+
+  await expect(runSingleJob(job)).rejects.toThrow(/dead torrent detected/iu);
+
+  await expect(queue.getWaitingCount()).resolves.toBeGreaterThan(0);
 });
 
 it("does not blacklist the stream if the stream link response indicates a non-fatal error", async ({
