@@ -14,7 +14,11 @@ export async function getVfsSubtitleEntry(
     });
   }
 
-  if (pathInfo.tvdbId && pathInfo.season !== undefined && pathInfo.episode) {
+  if (
+    pathInfo.tvdbId &&
+    pathInfo.season !== undefined &&
+    pathInfo.episode !== undefined
+  ) {
     return em.findOne(SubtitleEntry, {
       mediaItem: {
         type: "episode",

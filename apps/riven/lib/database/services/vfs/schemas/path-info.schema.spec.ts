@@ -18,6 +18,8 @@ it.for([
   [`${show}/Season 00`, "season-episodes", 0],
   [`${show}/Season 01/Some Show - s01e02.mkv`, "single-episode", 1],
   [`${show}/Season 00/Some Show - s00e64.mkv`, "single-episode", 0],
+  [`${show}/Season 00/Some Show - s00e00.mkv`, "single-episode", 0],
+  [`${show}/Season 01/Some Show - s01e00.mkv`, "single-episode", 1],
 ] as const)("parses %s as %s", ([path, pathType, season]) => {
   const info = PathInfo.parse(path);
 

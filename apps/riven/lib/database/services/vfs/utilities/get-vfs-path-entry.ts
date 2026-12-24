@@ -39,7 +39,7 @@ export async function getEntry(em: EntityManager, pathInfo: PathInfo) {
       if (
         !pathInfo.tvdbId ||
         pathInfo.season === undefined ||
-        !pathInfo.episode
+        pathInfo.episode === undefined
       ) {
         throw new TypeError(
           "Missing tvdbId, season, or episode for episode path",

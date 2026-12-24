@@ -50,11 +50,11 @@ const determinePathType = (
     return "show-seasons";
   }
 
-  if (tvdbId && pathGroups.season !== undefined && !episode) {
+  if (tvdbId && pathGroups.season !== undefined && episode === undefined) {
     return "season-episodes";
   }
 
-  if (tvdbId && pathGroups.season !== undefined && episode) {
+  if (tvdbId && pathGroups.season !== undefined && episode !== undefined) {
     return "single-episode";
   }
 
