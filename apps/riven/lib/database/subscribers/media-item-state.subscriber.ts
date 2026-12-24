@@ -357,7 +357,8 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     nextStatesMap.set(entity.id, nextState);
 
     if (nextState === entity.state) {
-      return false;
+      // The parents also have to follow a state that was set directly, e.g. when Riven gives up on an episode
+      return changeSet?.payload.state !== undefined;
     }
 
     if (changeSet) {

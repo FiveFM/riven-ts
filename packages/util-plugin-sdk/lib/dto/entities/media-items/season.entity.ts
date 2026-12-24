@@ -40,7 +40,12 @@ export class Season extends ShowLikeMediaItem {
 
   @Property({ persist: true, hydrate: false })
   public get isSpecial(): Opt<boolean> {
-    return this.number === 0;
+    const { number } = this as Partial<Pick<Season, "number">>;
+
+    // A season that is only referenced (e.g. by an episode) has no number yet. MikroORM saves the value of this getter,
+    // so returning `false` here would unmark a specials season whenever one of its episodes is saved.
+    // eslint-disable-next-line @typescript-eslint/non-nullable-type-assertion-style -- Conflicts with no-non-null-assertion
+    return (number === undefined ? undefined : number === 0) as boolean;
   }
 
   public override type: Opt<"season"> = "season" as const;
