@@ -293,7 +293,7 @@ it("blacklists the stream if the stream link response indicates a dead link", as
     em.findOneOrFail(BlacklistedStream, {
       stream: activeStream.infoHash,
       mediaItem: completedMovie,
-      provider: mediaEntry.provider,
+      provider: mediaEntry.provider ?? "",
       plugin: mediaEntry.plugin,
     }),
   ).resolves.toBeInstanceOf(BlacklistedStream);
@@ -352,7 +352,7 @@ it("blacklists the stream if the health check response indicates a dead link", a
     em.findOneOrFail(BlacklistedStream, {
       stream: activeStream.infoHash,
       mediaItem: completedMovie,
-      provider: mediaEntry.provider,
+      provider: mediaEntry.provider ?? "",
       plugin: mediaEntry.plugin,
     }),
   ).resolves.toBeInstanceOf(BlacklistedStream);
@@ -513,7 +513,7 @@ it("blacklists the stream if the link fails to refresh after repeated expiration
     em.findOneOrFail(BlacklistedStream, {
       stream: activeStream.infoHash,
       mediaItem: completedMovie,
-      provider: mediaEntry.provider,
+      provider: mediaEntry.provider ?? "",
       plugin: mediaEntry.plugin,
     }),
   ).resolves.toBeInstanceOf(BlacklistedStream);

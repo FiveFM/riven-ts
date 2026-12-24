@@ -13,17 +13,12 @@ export async function addBlacklistRecords(
   plugin: string,
   provider: string | null,
 ) {
-  const existingRecords = await em.find(
-    BlacklistedStream,
-    {
-      mediaItem: { $in: items.map((item) => item.id) },
-      stream: infoHash,
-      plugin,
-      provider,
-    },
-    // A tracked record without a provider has an incomplete primary key, so the next flush would insert it again
-    { disableIdentityMap: true },
-  );
+  const existingRecords = await em.find(BlacklistedStream, {
+    mediaItem: { $in: items.map((item) => item.id) },
+    stream: infoHash,
+    plugin,
+    provider: provider ?? "",
+  });
 
   const alreadyBlacklistedIds = new Set(
     existingRecords.map((record) => record.mediaItem.id),
@@ -38,7 +33,7 @@ export async function addBlacklistRecords(
       mediaItem: item,
       stream: infoHash,
       plugin,
-      provider,
+      provider: provider ?? "",
     });
   }
 }

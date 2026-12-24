@@ -405,6 +405,7 @@ it("does not attempt to re-download blacklisted streams", async ({
     stream: blacklistedStream,
     mediaItem: scrapedMovie,
     plugin: "@repo/plugin-test",
+    provider: "",
   });
 
   await em.flush();

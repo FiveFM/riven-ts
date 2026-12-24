@@ -18,9 +18,12 @@ export class BlacklistedStream {
   @ManyToOne({ primary: true, deleteRule: "cascade" })
   public mediaItem!: MediaItem;
 
+  /**
+   * Empty if the plugin has no providers. It can't be null, as it is part of the primary key.
+   */
   @Field(() => String, { nullable: true })
   @Property({ primary: true })
-  public provider?: string;
+  public provider!: string;
 
   @Field(() => String)
   @Property({ primary: true })

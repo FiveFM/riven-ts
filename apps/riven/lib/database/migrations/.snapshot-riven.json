@@ -1152,7 +1152,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": true,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
           "length": null,
           "precision": null,

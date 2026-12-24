@@ -136,8 +136,16 @@ export class StreamService extends BaseService {
   }
 
   @CreateRequestContext()
-  public async isStreamBlacklisted(query: FilterObject<BlacklistedStream>) {
-    const count = await this.em.count(BlacklistedStream, query);
+  public async isStreamBlacklisted({
+    provider,
+    ...query
+  }: Omit<FilterObject<BlacklistedStream>, "provider"> & {
+    provider: string | null;
+  }) {
+    const count = await this.em.count(BlacklistedStream, {
+      ...query,
+      provider: provider ?? "",
+    });
 
     return count > 0;
   }

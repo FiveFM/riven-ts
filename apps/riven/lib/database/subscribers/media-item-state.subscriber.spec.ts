@@ -191,7 +191,7 @@ describe("onFlush", () => {
         stream,
         mediaItem: movie,
         plugin: "test-plugin",
-        provider: null,
+        provider: "",
       });
 
       movie.streams.remove(stream);

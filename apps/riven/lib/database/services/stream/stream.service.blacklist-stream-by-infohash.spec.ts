@@ -33,7 +33,7 @@ it("creates a BlacklistedStream for the given infohash/provider/plugin combinati
   expect(updatedBlacklistedStreams[0].provider).toBe("test-provider");
 });
 
-it("allows provider to be null when creating the BlacklistedStream record", async ({
+it("saves an empty provider in the BlacklistedStream record if the plugin has no providers", async ({
   services: { streamService },
   completedMovieContext: {
     completedMovie,
@@ -59,7 +59,7 @@ it("allows provider to be null when creating the BlacklistedStream record", asyn
   expect(updatedBlacklistedStreams[0].stream.infoHash).toBe(stream.infoHash);
 
   expect(updatedBlacklistedStreams[0].plugin).toBe("test-plugin");
-  expect(updatedBlacklistedStreams[0].provider).toBeNull();
+  expect(updatedBlacklistedStreams[0].provider).toBe("");
 });
 
 it.for(["test-provider", null])(
@@ -91,7 +91,7 @@ it.for(["test-provider", null])(
         mediaItem: completedMovie.id,
         stream: stream.infoHash,
         plugin: "test-plugin",
-        provider,
+        provider: provider ?? "",
       }),
     ).resolves.toBe(1);
   },

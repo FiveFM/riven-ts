@@ -51,3 +51,37 @@ it("returns false if the stream is not blacklisted for the media item/plugin/pro
 
   expect(isBlacklisted).toBe(false);
 });
+
+it("finds a stream that was blacklisted for a plugin without providers", async ({
+  services: { streamService },
+  completedMovieContext: {
+    completedMovie,
+    streams: [stream],
+  },
+}) => {
+  expect.assert(stream);
+
+  await streamService.blacklistActiveStream({
+    mediaItem: completedMovie,
+    provider: null,
+    plugin: "test-plugin",
+  });
+
+  await expect(
+    streamService.isStreamBlacklisted({
+      mediaItem: completedMovie,
+      stream: stream.infoHash,
+      plugin: "test-plugin",
+      provider: null,
+    }),
+  ).resolves.toBe(true);
+
+  await expect(
+    streamService.isStreamBlacklisted({
+      mediaItem: completedMovie,
+      stream: stream.infoHash,
+      plugin: "test-plugin",
+      provider: "test-provider",
+    }),
+  ).resolves.toBe(false);
+});
